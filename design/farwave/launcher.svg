@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="18 18 72 72">
+  <circle cx="54" cy="54" r="36" fill="#20585D"/>
+  <g transform="translate(54 54) scale(.66) translate(-54 -54)">
+    <path fill="#FFF2D4" d="M16,19H92V50H16Z"/>
+    <path fill="#20585D" d="M25,32h4v10h-4zM38,28h4v14h-4zM66,28h4v14h-4zM79,32h4v10h-4z"/>
+    <path fill="#E55252" d="M52,22h4v26h-4z"/>
+    <path fill="#A4DFD7" d="M17,61H91V65H17ZM17,72H91V76H17ZM17,83H91V87H17Z"/>
+  </g>
+</svg>
