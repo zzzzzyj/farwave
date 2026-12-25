@@ -21,6 +21,8 @@ class DeckTest {
             assertEquals(d.glassTop,d.grilleTop,.001f)
             assertEquals(d.glassTop+d.glassHeight,d.grilleBottom,.001f)
             assertTrue(d.glassLeft >= left)
+            assertEquals(left+w*.495f,d.grilleX-d.grilleWidth/2,.001f)
+            assertEquals(left+w*.845f,d.grilleX+d.grilleWidth/2,.001f)
             assertTrue(d.glassLeft+d.glassWidth < d.grilleX-d.grilleWidth/2)
             assertTrue(d.grilleX+d.grilleWidth/2 < d.wheelX-d.wheelHitWidth/2)
             assertTrue(d.wheelX+d.wheelHitWidth/2 <= w+left)

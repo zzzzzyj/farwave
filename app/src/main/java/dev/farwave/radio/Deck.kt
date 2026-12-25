@@ -17,8 +17,8 @@ internal class Deck(
     val glassHeight = if (landscape) min(h*.64f,w*.32f) else (h*.205f).coerceIn(132f,194f)
     val header = if (landscape) center-glassHeight/2-36f else max(top+27f,height*.073f)
     val glassTop = if (landscape) center-glassHeight/2 else max(header+43f*compact,height*.139f)
-    val grilleX = if (landscape) left+w*.647f else left+w/2
-    val grilleWidth = if (landscape) w*.304f else 350f
+    val grilleWidth = if (landscape) w*.35f else 350f
+    val grilleX = if (landscape) left+w*.495f+grilleWidth/2 else left+w/2
     val grilleTop = if (landscape) glassTop else glassTop+glassHeight+31f*compact
     val switchX = if (landscape) left+w*.914f else glassLeft+glassWidth-34f
     val gearX = switchX-72f

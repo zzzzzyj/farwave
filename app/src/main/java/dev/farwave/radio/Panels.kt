@@ -6,6 +6,8 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -85,14 +87,18 @@ fun Panels(panel: Panel, radio: RadioState, prefs: Preferences, show: (Panel) ->
     }
     var last by remember { mutableStateOf(Panel.NONE) }
     LaunchedEffect(panel) { if (panel != Panel.NONE) last=panel }
+    var listFromSettings by remember { mutableStateOf(false) }
+    LaunchedEffect(panel) { if (panel == Panel.NONE) listFromSettings = false }
     val openness by animateFloatAsState(if (panel==Panel.NONE) 0f else 1f,tween(215),label="drawer")
     if (panel==Panel.NONE && openness==0f) return
     val page = if (panel==Panel.NONE) last else panel
-    fun back() = show(when(page) {
+    val parent = when(page) {
         Panel.DELETE -> Panel.EDIT
         Panel.EDIT -> Panel.LIST
+        Panel.LIST -> if (listFromSettings) Panel.SETTINGS else Panel.NONE
         else -> Panel.NONE
-    })
+    }
+    fun back() = show(parent)
     val colors = MaterialTheme.colorScheme
     val amber = colors.primary
     BackHandler(panel!=Panel.NONE) { back() }
@@ -123,7 +129,7 @@ fun Panels(panel: Panel, radio: RadioState, prefs: Preferences, show: (Panel) ->
                         else -> ""
                     }
                     Text(title, fontSize=20.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
-                    TextButton(onClick=::back) { Text(if (page in listOf(Panel.EDIT,Panel.DELETE)) "返回" else "关闭") }
+                    TextButton(onClick=::back) { Text(if (parent != Panel.NONE) "返回" else "关闭") }
                 }
                 when(page) {
                     Panel.LIST -> {
@@ -133,7 +139,6 @@ fun Panels(panel: Panel, radio: RadioState, prefs: Preferences, show: (Panel) ->
                             TextButton(onClick={ editing=null; show(Panel.EDIT) }) { Text("＋ 添加") }
                             TextButton(onClick={pick.launch(arrayOf("*/*"))}) { Text("导入") }
                             TextButton(onClick={backup.launch("Farwave.json")}) { Text("备份") }
-                            TextButton(onClick={show(Panel.SETTINGS)}) { Text("设置") }
                         }
                         val matches = remember(query,radio.stations) { radio.stations.filter { s ->
                             listOf(s.name,s.city,s.group).any { it.contains(query.trim(),true) }
@@ -143,7 +148,7 @@ fun Panels(panel: Panel, radio: RadioState, prefs: Preferences, show: (Panel) ->
                             items(matches,key={it.url}) { s ->
                                 HorizontalDivider(color=colors.outlineVariant)
                                 Row(verticalAlignment=Alignment.CenterVertically) {
-                                    Column(Modifier.weight(1f).clickable { radio.tune(s); show(Panel.NONE) }
+                                    Column(Modifier.weight(1f).clickable(enabled=!radio.poweredOff) { radio.tune(s); show(Panel.NONE) }
                                         .padding(vertical=14.dp)) {
                                         Text(s.name, maxLines=1,
                                             overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.SemiBold,
@@ -156,10 +161,13 @@ fun Panels(panel: Panel, radio: RadioState, prefs: Preferences, show: (Panel) ->
                                 }
                             }
                         }
-                        Text("支持 M3U、PLS、JSON 和纯文本地址列表",color=colors.onSurfaceVariant,
+                        Text(if (radio.poweredOff) "关机时可管理电台，开机后可选台" else "支持 M3U、PLS、JSON 和纯文本地址列表",color=colors.onSurfaceVariant,
                             fontSize=12.sp,modifier=Modifier.padding(top=12.dp))
                     }
-                    Panel.SETTINGS -> Settings(radio,prefs,show)
+                    Panel.SETTINGS -> Settings(radio,prefs) { target ->
+                        if (target == Panel.LIST) listFromSettings = true
+                        show(target)
+                    }
                     Panel.SLEEP -> SleepDrawer(radio,show)
                     Panel.EDIT -> Editor(editing,radio,show)
                     Panel.DELETE -> {
@@ -203,7 +211,7 @@ private fun Editor(original: Station?, radio: RadioState, show: (Panel) -> Unit)
                 if (error.isEmpty()) {
                     val s = Station(name.trim(),url,city.trim(),zone,group.trim())
                     val list = if (original==null) radio.stations+s else radio.stations.map { if(it==original) s else it }
-                    val select = original == null || original.url == radio.currentUrl
+                    val select = if (original == null) !radio.poweredOff else original.url == radio.currentUrl
                     if (radio.update(list, if (select) s else null)) show(if (select) Panel.NONE else Panel.LIST)
                 }
             }) { Text("保存") }
@@ -216,6 +224,30 @@ private fun Editor(original: Station?, radio: RadioState, show: (Panel) -> Unit)
 private fun Settings(radio: RadioState, prefs: Preferences, show: (Panel)->Unit) {
     val colors = MaterialTheme.colorScheme
     Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.fillMaxWidth().heightIn(min=50.dp).clickable(role=Role.Button) { show(Panel.LIST) },
+            verticalAlignment=Alignment.CenterVertically) {
+            Text("电台列表",Modifier.weight(1f))
+            Text("${radio.stations.size} 个电台",fontSize=13.sp,color=colors.onSurfaceVariant)
+            Text("›",Modifier.padding(start=12.dp,end=6.dp),fontSize=22.sp,color=colors.onSurfaceVariant)
+        }
+        HorizontalDivider()
+        Text("屏幕方向",color=colors.onSurfaceVariant,fontSize=13.sp)
+        Row(Modifier.fillMaxWidth().selectableGroup(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+            for (wide in listOf(true,false)) {
+                val selected = prefs.landscape == wide
+                Surface(modifier=Modifier.weight(1f),shape=RoundedCornerShape(14.dp),
+                    border=BorderStroke(if (selected) 2.dp else 1.dp,
+                        if (selected) colors.primary else colors.outlineVariant)) {
+                    Row(Modifier.selectable(selected,role=Role.RadioButton,
+                        onClick={ prefs.changeOrientation(wide) })
+                        .heightIn(min=50.dp).padding(horizontal=16.dp),
+                        verticalAlignment=Alignment.CenterVertically) {
+                        Text(if (wide) "横屏" else "竖屏",Modifier.weight(1f))
+                        RadioButton(selected=selected,onClick=null)
+                    }
+                }
+            }
+        }
         Text("外观",color=colors.onSurfaceVariant,fontSize=13.sp)
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
             for (skin in Finish.entries) {
@@ -241,6 +273,7 @@ private fun Settings(radio: RadioState, prefs: Preferences, show: (Panel)->Unit)
         }
         setting("沉浸式全屏",prefs.full,prefs::fullscreen)
         setting("播放时保持屏幕常亮",prefs.awake,prefs::stayAwake)
+        setting("机械音效",prefs.sounds,prefs::mechanicalSounds)
         Text("触觉反馈",color=colors.onSurfaceVariant,fontSize=13.sp)
         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
             listOf("关闭","轻柔","明显").forEachIndexed { i,label ->
@@ -255,7 +288,7 @@ private fun Settings(radio: RadioState, prefs: Preferences, show: (Panel)->Unit)
                     radio.message("已补回缺少的预设电台")
             }) { Text("补回内置电台") }
         }
-        Text("开机后，竖屏左右拨动、横屏上下拨动滚轮换台。关机时滚轮可以转动，选台保持不变。轻点或左右拨动右上角开关可开关机，开机后长按开关可定时。点齿轮打开电台列表，长按进入设置。",
+        Text("开机后，竖屏左右拨动、横屏上下拨动滚轮换台。关机时滚轮可以转动，选台保持不变。轻点或左右拨动右上角开关可开关机，开机后长按开关可定时。点齿轮进入设置，播放时也可点玻璃面板打开电台列表。",
             color=colors.onSurfaceVariant,fontSize=13.sp,lineHeight=21.sp)
         Text("FARWAVE    ·    ${BuildConfig.VERSION_NAME}",Modifier.padding(top=10.dp),fontSize=12.sp,color=colors.primary)
     }

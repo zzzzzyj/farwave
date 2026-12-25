@@ -1,6 +1,7 @@
 package dev.farwave.radio
 
 import android.content.SharedPreferences
+import android.content.pm.ActivityInfo
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
@@ -39,6 +40,8 @@ import kotlinx.coroutines.*
 import kotlin.math.*
 
 class Preferences(private val storage: SharedPreferences) {
+    var landscape by mutableStateOf(storage.getBoolean("landscape",true))
+        private set
     var finish by mutableStateOf(if (storage.getBoolean("ivory",false)) Finish.IVORY else Finish.CARBON)
         private set
     var full by mutableStateOf(storage.getBoolean("immersive",true))
@@ -47,7 +50,18 @@ class Preferences(private val storage: SharedPreferences) {
         private set
     var touch by mutableIntStateOf(storage.getInt("touch",1))
         private set
+    var sounds by mutableStateOf(storage.getBoolean("sounds",true))
+        private set
 
+    fun mechanicalSounds(value: Boolean) {
+        sounds = value
+        storage.edit().putBoolean("sounds",value).apply()
+    }
+
+    fun changeOrientation(wide: Boolean) {
+        landscape = wide
+        storage.edit().putBoolean("landscape",wide).apply()
+    }
     fun changeFinish(value: Finish) {
         finish = value
         storage.edit().putBoolean("ivory",value==Finish.IVORY).apply()
@@ -69,6 +83,12 @@ class Preferences(private val storage: SharedPreferences) {
 class MainActivity : ComponentActivity() {
     private lateinit var radio: RadioState
     private lateinit var prefs: Preferences
+    private fun applyOrientation() {
+        val direction = if (prefs.landscape) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        if (requestedOrientation != direction) requestedOrientation = direction
+    }
+
     private fun updateBars() {
         val bars = WindowCompat.getInsetsController(window,window.decorView)
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -90,7 +110,9 @@ class MainActivity : ComponentActivity() {
         volumeControlStream = AudioManager.STREAM_MUSIC
         radio = RadioState(applicationContext)
         prefs = Preferences(radio.prefs)
+        applyOrientation()
         setContent {
+            LaunchedEffect(prefs.landscape) { applyOrientation() }
             LaunchedEffect(prefs.full,prefs.finish) { updateBars() }
             LaunchedEffect(prefs.awake,radio.active) {
                 val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
@@ -156,6 +178,8 @@ private fun minuteClock(): Long {
 private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Unit) {
     val scope = rememberCoroutineScope()
     val view = LocalView.current
+    val sounds = remember(view) { MechanicalSounds(view.context.applicationContext) }
+    DisposableEffect(sounds) { onDispose { sounds.release() } }
     val stations = radio.stations
     val index = radio.index
     val count = stations.size
@@ -205,6 +229,7 @@ private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Uni
         if (motion.shift.roundToInt()!=to.roundToInt() && stamp-motion.lastTick>63) {
             motion.lastTick = stamp
             haptic(false)
+            if (prefs.sounds) sounds.detent()
         }
         motion.angle = (motion.angle + Tuning.angularTravel(to-motion.shift)) % (2*PI)
         motion.shift = to
@@ -366,14 +391,11 @@ private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Uni
                 })
             val gearInteraction = remember { MutableInteractionSource() }
             val gearPressed by gearInteraction.collectIsPressedAsState()
-            Canvas(area(deck.gearX-27f,deck.header-27f,54f,54f,
-                if (visible) "电台列表，长按设置" else "收音机设置")
-                .combinedClickable(interactionSource=gearInteraction,indication=null,role=Role.Button,
-                    onLongClick={ commit(); show(Panel.SETTINGS) },
-                    onClick={
-                        commit()
-                        show(if (visible) Panel.LIST else Panel.SETTINGS)
-                    }).graphicsLayer()) {
+            Canvas(area(deck.gearX-27f,deck.header-27f,54f,54f,"收音机设置")
+                .clickable(interactionSource=gearInteraction,indication=null,role=Role.Button) {
+                    commit()
+                    show(Panel.SETTINGS)
+                }.graphicsLayer()) {
                 val c=drawContext.canvas.nativeCanvas
                 c.save()
                 c.translate(size.width/2,size.height/2)
@@ -390,7 +412,9 @@ private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Uni
             fun togglePower() {
                 motion.stop()
                 haptic(true)
+                val wasOff = radio.poweredOff
                 radio.power()
+                if (prefs.sounds && wasOff != radio.poweredOff) sounds.power(wasOff)
             }
             Canvas(area(deck.switchX-42f,deck.header-27f,84f,54f,
                 if (visible) "关闭电源，长按定时" else "打开电源")
