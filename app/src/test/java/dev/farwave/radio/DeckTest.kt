@@ -7,6 +7,8 @@ class DeckTest {
     @Test fun portraitClearsWheelAndHeader() {
         for (height in listOf(608f,720f,898f,950f)) {
             val d = Deck(400f,height+48,0f,32f,0f,16f,false)
+            assertEquals(360f,d.glassWidth,.001f)
+            assertEquals(350f,d.grilleWidth,.001f)
             assertTrue(d.grilleTop < d.grilleBottom)
             assertTrue(d.grilleBottom < d.wheelY-d.wheelHitHeight/2)
             assertTrue(d.header+27f < d.glassTop)
@@ -21,7 +23,8 @@ class DeckTest {
             assertEquals(d.glassTop,d.grilleTop,.001f)
             assertEquals(d.glassTop+d.glassHeight,d.grilleBottom,.001f)
             assertTrue(d.glassLeft >= left)
-            assertEquals(left+w*.495f,d.grilleX-d.grilleWidth/2,.001f)
+            assertEquals(w*.367f,d.glassWidth,.001f)
+            assertEquals(left+w*.455f,d.grilleX-d.grilleWidth/2,.001f)
             assertEquals(left+w*.845f,d.grilleX+d.grilleWidth/2,.001f)
             assertTrue(d.glassLeft+d.glassWidth < d.grilleX-d.grilleWidth/2)
             assertTrue(d.grilleX+d.grilleWidth/2 < d.wheelX-d.wheelHitWidth/2)

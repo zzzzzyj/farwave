@@ -6,8 +6,6 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,7 +25,6 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import kotlin.math.roundToInt
 import kotlinx.coroutines.*
@@ -87,32 +84,31 @@ fun Panels(panel: Panel, radio: RadioState, prefs: Preferences, show: (Panel) ->
     }
     var last by remember { mutableStateOf(Panel.NONE) }
     LaunchedEffect(panel) { if (panel != Panel.NONE) last=panel }
-    var listFromSettings by remember { mutableStateOf(false) }
-    LaunchedEffect(panel) { if (panel == Panel.NONE) listFromSettings = false }
     val openness by animateFloatAsState(if (panel==Panel.NONE) 0f else 1f,tween(215),label="drawer")
     if (panel==Panel.NONE && openness==0f) return
     val page = if (panel==Panel.NONE) last else panel
     val parent = when(page) {
         Panel.DELETE -> Panel.EDIT
         Panel.EDIT -> Panel.LIST
-        Panel.LIST -> if (listFromSettings) Panel.SETTINGS else Panel.NONE
+        Panel.LIST -> Panel.SETTINGS
         else -> Panel.NONE
     }
     fun back() = show(parent)
     val colors = MaterialTheme.colorScheme
     val amber = colors.primary
+    val cabinet = remember(prefs.finish) { Cabinet(prefs.finish) }
     BackHandler(panel!=Panel.NONE) { back() }
     val dragTrigger = with(LocalDensity.current) { 44.dp.toPx() }
     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.BottomCenter) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.46f*openness))
             .clickable(remember { MutableInteractionSource() },null) { back() })
-        Surface(modifier = Modifier.widthIn(max=540.dp).fillMaxWidth().imePadding()
+        Surface(modifier = Modifier.widthIn(max=if (page == Panel.SETTINGS) 680.dp else 540.dp).fillMaxWidth().imePadding()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .heightIn(max=685.dp).graphicsLayer { translationY=(1f-openness)*size.height },
             shape=RoundedCornerShape(topStart=28.dp,topEnd=28.dp),color=colors.surface,
             contentColor=colors.onSurface, border=BorderStroke(1.dp,colors.outlineVariant)) {
-            Column(Modifier.navigationBarsPadding().padding(start=22.dp,end=22.dp,bottom=22.dp)) {
-                Box(Modifier.fillMaxWidth().height(27.dp).pointerInput(page) {
+            Column(Modifier.cabinetSurface(cabinet).navigationBarsPadding().padding(start=22.dp,end=22.dp,bottom=16.dp)) {
+                Box(Modifier.fillMaxWidth().height(21.dp).pointerInput(page) {
                     var delta=0f
                     detectVerticalDragGestures(onDragStart={delta=0f},
                         onDragEnd={ if (delta>dragTrigger) show(Panel.NONE) }) { _,dy -> delta+=dy }
@@ -128,7 +124,7 @@ fun Panels(panel: Panel, radio: RadioState, prefs: Preferences, show: (Panel) ->
                         Panel.DELETE -> "删除电台"
                         else -> ""
                     }
-                    Text(title, fontSize=20.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+                    Text(title, fontSize=18.sp,letterSpacing=1.sp,fontWeight=FontWeight.Medium,modifier=Modifier.weight(1f))
                     TextButton(onClick=::back) { Text(if (parent != Panel.NONE) "返回" else "关闭") }
                 }
                 when(page) {
@@ -164,10 +160,7 @@ fun Panels(panel: Panel, radio: RadioState, prefs: Preferences, show: (Panel) ->
                         Text(if (radio.poweredOff) "关机时可管理电台，开机后可选台" else "支持 M3U、PLS、JSON 和纯文本地址列表",color=colors.onSurfaceVariant,
                             fontSize=12.sp,modifier=Modifier.padding(top=12.dp))
                     }
-                    Panel.SETTINGS -> Settings(radio,prefs) { target ->
-                        if (target == Panel.LIST) listFromSettings = true
-                        show(target)
-                    }
+                    Panel.SETTINGS -> Settings(radio,prefs,cabinet,show)
                     Panel.SLEEP -> SleepDrawer(radio,show)
                     Panel.EDIT -> Editor(editing,radio,show)
                     Panel.DELETE -> {
@@ -219,80 +212,6 @@ private fun Editor(original: Station?, radio: RadioState, show: (Panel) -> Unit)
     }
 }
 
-
-@Composable
-private fun Settings(radio: RadioState, prefs: Preferences, show: (Panel)->Unit) {
-    val colors = MaterialTheme.colorScheme
-    Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-        Row(Modifier.fillMaxWidth().heightIn(min=50.dp).clickable(role=Role.Button) { show(Panel.LIST) },
-            verticalAlignment=Alignment.CenterVertically) {
-            Text("电台列表",Modifier.weight(1f))
-            Text("${radio.stations.size} 个电台",fontSize=13.sp,color=colors.onSurfaceVariant)
-            Text("›",Modifier.padding(start=12.dp,end=6.dp),fontSize=22.sp,color=colors.onSurfaceVariant)
-        }
-        HorizontalDivider()
-        Text("屏幕方向",color=colors.onSurfaceVariant,fontSize=13.sp)
-        Row(Modifier.fillMaxWidth().selectableGroup(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            for (wide in listOf(true,false)) {
-                val selected = prefs.landscape == wide
-                Surface(modifier=Modifier.weight(1f),shape=RoundedCornerShape(14.dp),
-                    border=BorderStroke(if (selected) 2.dp else 1.dp,
-                        if (selected) colors.primary else colors.outlineVariant)) {
-                    Row(Modifier.selectable(selected,role=Role.RadioButton,
-                        onClick={ prefs.changeOrientation(wide) })
-                        .heightIn(min=50.dp).padding(horizontal=16.dp),
-                        verticalAlignment=Alignment.CenterVertically) {
-                        Text(if (wide) "横屏" else "竖屏",Modifier.weight(1f))
-                        RadioButton(selected=selected,onClick=null)
-                    }
-                }
-            }
-        }
-        Text("外观",color=colors.onSurfaceVariant,fontSize=13.sp)
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            for (skin in Finish.entries) {
-                val selected = skin==prefs.finish
-                val ivory = skin==Finish.IVORY
-                Surface(onClick={prefs.changeFinish(skin)},modifier=Modifier.weight(1f),
-                    shape=RoundedCornerShape(14.dp),color=if(ivory) Color(0xFFEFE9DE) else Color(0xFF363638),
-                    contentColor=if(ivory) Color(0xFF463D34) else Color(0xFFE4DBD0),
-                    border=BorderStroke(if(selected) 2.dp else 1.dp,if (selected) colors.primary else colors.outlineVariant)) {
-                    Row(Modifier.padding(16.dp),verticalAlignment=Alignment.CenterVertically) {
-                        Text(if (ivory) "象牙白" else "炭黑",Modifier.weight(1f))
-                        if (selected) Text("✓")
-                    }
-                }
-            }
-        }
-        @Composable fun setting(title: String, checked: Boolean, change: (Boolean)->Unit) {
-            Row(Modifier.fillMaxWidth().heightIn(min=50.dp).clickable(role=Role.Switch) { change(!checked) },
-                verticalAlignment=Alignment.CenterVertically) {
-                Text(title,Modifier.weight(1f))
-                Switch(checked,onCheckedChange=change)
-            }
-        }
-        setting("沉浸式全屏",prefs.full,prefs::fullscreen)
-        setting("播放时保持屏幕常亮",prefs.awake,prefs::stayAwake)
-        setting("机械音效",prefs.sounds,prefs::mechanicalSounds)
-        Text("触觉反馈",color=colors.onSurfaceVariant,fontSize=13.sp)
-        Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-            listOf("关闭","轻柔","明显").forEachIndexed { i,label ->
-                FilterChip(selected=prefs.touch==i,onClick={prefs.feedback(i)},label={Text(label)})
-            }
-        }
-        HorizontalDivider()
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            TextButton(enabled=!radio.poweredOff,onClick={show(Panel.SLEEP)}) { Text("定时关闭") }
-            TextButton(onClick={
-                if (radio.update(Catalog.merge(radio.stations,Station.presets)))
-                    radio.message("已补回缺少的预设电台")
-            }) { Text("补回内置电台") }
-        }
-        Text("开机后，竖屏左右拨动、横屏上下拨动滚轮换台。关机时滚轮可以转动，选台保持不变。轻点或左右拨动右上角开关可开关机，开机后长按开关可定时。点齿轮进入设置，播放时也可点玻璃面板打开电台列表。",
-            color=colors.onSurfaceVariant,fontSize=13.sp,lineHeight=21.sp)
-        Text("FARWAVE    ·    ${BuildConfig.VERSION_NAME}",Modifier.padding(top=10.dp),fontSize=12.sp,color=colors.primary)
-    }
-}
 
 @Composable
 private fun SleepDrawer(radio: RadioState, show: (Panel)->Unit) {

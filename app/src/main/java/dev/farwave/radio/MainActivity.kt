@@ -5,8 +5,6 @@ import android.content.pm.ActivityInfo
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
-import android.os.SystemClock
-import android.view.HapticFeedbackConstants
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -48,15 +46,6 @@ class Preferences(private val storage: SharedPreferences) {
         private set
     var awake by mutableStateOf(storage.getBoolean("awake",false))
         private set
-    var touch by mutableIntStateOf(storage.getInt("touch",1))
-        private set
-    var sounds by mutableStateOf(storage.getBoolean("sounds",true))
-        private set
-
-    fun mechanicalSounds(value: Boolean) {
-        sounds = value
-        storage.edit().putBoolean("sounds",value).apply()
-    }
 
     fun changeOrientation(wide: Boolean) {
         landscape = wide
@@ -73,10 +62,6 @@ class Preferences(private val storage: SharedPreferences) {
     fun stayAwake(value: Boolean) {
         awake = value
         storage.edit().putBoolean("awake",value).apply()
-    }
-    fun feedback(value: Int) {
-        touch = value
-        storage.edit().putInt("touch",value).apply()
     }
 }
 
@@ -114,9 +99,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             LaunchedEffect(prefs.landscape) { applyOrientation() }
             LaunchedEffect(prefs.full,prefs.finish) { updateBars() }
-            LaunchedEffect(prefs.awake,radio.active) {
+            LaunchedEffect(prefs.awake) {
                 val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-                if (prefs.awake && radio.active) window.addFlags(flag) else window.clearFlags(flag)
+                if (prefs.awake) window.addFlags(flag) else window.clearFlags(flag)
             }
             val light = prefs.finish == Finish.IVORY
             val palette = if (light) lightColorScheme(
@@ -151,7 +136,6 @@ private class Motion {
     var velocity by mutableFloatStateOf(0f)
     var spinning by mutableStateOf(false)
     var angle by mutableDoubleStateOf(0.0)
-    var lastTick = 0L
     var job: Job? = null
     fun stop() {
         job?.cancel()
@@ -177,9 +161,6 @@ private fun minuteClock(): Long {
 @Composable
 private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Unit) {
     val scope = rememberCoroutineScope()
-    val view = LocalView.current
-    val sounds = remember(view) { MechanicalSounds(view.context.applicationContext) }
-    DisposableEffect(sounds) { onDispose { sounds.release() } }
     val stations = radio.stations
     val index = radio.index
     val count = stations.size
@@ -215,22 +196,7 @@ private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Uni
             else -> if (visible) .24f else 0f
         },tween(320),label="light")
     }
-    fun haptic(detent: Boolean) {
-        if (prefs.touch==0) return
-        val type = when {
-            detent && prefs.touch==2 -> HapticFeedbackConstants.LONG_PRESS
-            detent || prefs.touch==2 -> HapticFeedbackConstants.VIRTUAL_KEY
-            else -> HapticFeedbackConstants.CLOCK_TICK
-        }
-        view.performHapticFeedback(type)
-    }
     fun move(to: Float, velocity: Float) {
-        val stamp = SystemClock.uptimeMillis()
-        if (motion.shift.roundToInt()!=to.roundToInt() && stamp-motion.lastTick>63) {
-            motion.lastTick = stamp
-            haptic(false)
-            if (prefs.sounds) sounds.detent()
-        }
         motion.angle = (motion.angle + Tuning.angularTravel(to-motion.shift)) % (2*PI)
         motion.shift = to
         motion.velocity = velocity
@@ -250,7 +216,6 @@ private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Uni
                 prev = frame
             } while (elapsed < 1f)
             motion.velocity = 0f
-            if (coast.target!=0) haptic(true)
             // Rebase only the station index. The aluminum retains its accumulated angle.
             motion.shift = 0f
             motion.spinning = false
@@ -334,7 +299,7 @@ private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Uni
             fun area(x: Float,y: Float,w: Float,h: Float,description: String) =
                 Modifier.absoluteOffset(unit*x,unit*y).size(unit*w,unit*h).semantics { contentDescription=description }
             if (visible) Box(area(deck.glassLeft,deck.glassTop,deck.glassWidth,deck.glassHeight,
-                "${selected.name} $line，打开电台列表").clickable { commit(); show(Panel.LIST) })
+                "${selected.name} $line"))
             Box(wheelArea
                 .semantics {
                     contentDescription=when {
@@ -411,10 +376,7 @@ private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Uni
                 if (drag == null) tween(135) else snap(),label="switch travel")
             fun togglePower() {
                 motion.stop()
-                haptic(true)
-                val wasOff = radio.poweredOff
                 radio.power()
-                if (prefs.sounds && wasOff != radio.poweredOff) sounds.power(wasOff)
             }
             Canvas(area(deck.switchX-42f,deck.header-27f,84f,54f,
                 if (visible) "关闭电源，长按定时" else "打开电源")

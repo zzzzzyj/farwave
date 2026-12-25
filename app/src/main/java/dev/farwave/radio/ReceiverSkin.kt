@@ -6,14 +6,9 @@ import kotlin.random.Random
 
 enum class Finish { CARBON, IVORY }
 
-internal class ReceiverSkin(val deck: Deck, finish: Finish) {
-    private val ivory = finish == Finish.IVORY
-    val roller = Thumbwheel(ivory)
-    private val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val regular = Typeface.create("sans-serif",Typeface.NORMAL)
-    private val medium = Typeface.create("sans-serif-medium",Typeface.NORMAL)
-    private val print = if (ivory) 0xff665c51.toInt() else 0xffb5aea4.toInt()
-    private val orange = 0xffed8c49.toInt()
+internal open class Cabinet(finish: Finish) {
+    protected val ivory = finish == Finish.IVORY
+    protected val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val noise = BitmapShader(Bitmap.createBitmap(IntArray(192*192) {
         val a = Random.nextInt(if (ivory) 12 else 9)
         (a shl 24) or if (Random.nextBoolean()) 0xffffff else 0
@@ -21,19 +16,61 @@ internal class ReceiverSkin(val deck: Deck, finish: Finish) {
         setLocalMatrix(Matrix().apply { setScale(.46f,.46f) })
     }
 
-    private fun vertical(y0: Float,y1: Float,vararg colors: Long) =
+    protected fun vertical(y0: Float,y1: Float,vararg colors: Long) =
         LinearGradient(0f,y0,0f,y1,colors.map { it.toInt() }.toIntArray(),null,Shader.TileMode.CLAMP)
 
-    private fun Canvas.round(x: Float,y: Float,w: Float,h: Float,r: Float, color: Long) {
+    protected fun Canvas.round(x: Float,y: Float,w: Float,h: Float,r: Float, color: Long) {
         p.color = color.toInt()
         drawRoundRect(x,y,x+w,y+h,r,r,p)
     }
-    private fun Canvas.round(x: Float,y: Float,w: Float,h: Float,r: Float, shader: Shader) {
+    protected fun Canvas.round(x: Float,y: Float,w: Float,h: Float,r: Float, shader: Shader) {
         p.color = Color.WHITE
         p.shader = shader
         drawRoundRect(x,y,x+w,y+h,r,r,p)
         p.shader = null
     }
+    fun surface(c: Canvas, width: Float, height: Float) = with(c) {
+        val body = if (ivory) intArrayOf(0xfffff9ef.toInt(),0xfff2ece1.toInt(),0xffded6ca.toInt())
+            else intArrayOf(0xff434345.toInt(),0xff303033.toInt(),0xff252527.toInt())
+        round(0f,0f,width,height,0f,RadialGradient(4f,20f,max(height,width)*1.14f,body,null,Shader.TileMode.CLAMP))
+        round(0f,0f,width,height,0f,noise)
+    }
+
+    // The cap travels between the two ends of a recessed, stationary switch plate.
+    fun powerSwitch(c: Canvas, position: Float, pressed: Boolean) = with(c) {
+        round(-33f,-14.5f,66f,29f,7f,vertical(-14f,14f,
+            if (ivory) 0xff9e9384 else 0xff171719,if (ivory) 0xfffffcf7 else 0xff626264))
+        round(-32f,-13.5f,64f,27f,6f,vertical(-13f,13f,0xff0b0b0b,0xff282625,0xff171616))
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = 1.45f
+        p.strokeCap = Paint.Cap.ROUND
+        p.color = 0xffa19b90.toInt()
+        drawCircle(17f,0f,3.9f,p)
+        p.color = 0xffffb265.toInt()
+        drawLine(-17f,-4f,-17f,4f,p)
+        p.style = Paint.Style.FILL
+        save()
+        translate(-15f+30f*position,if (pressed) .75f else 0f)
+        round(-16.7f,-11.8f,34f,25f,5f,0x99000000)
+        round(-16f,-12.1f,32f,24f,4.6f,if (ivory) vertical(-12f,12f,0xffffffff,0xffc8bba7,0xff756a59)
+            else vertical(-12f,12f,0xff999899,0xff454446,0xff161516))
+        round(-15.5f,-11.4f,31f,21.8f,4f,if (ivory) vertical(-11f,10f,0xfff3ede3,0xffddd2c1)
+            else vertical(-11f,10f,0xff565658,0xff363639))
+        round(-15.5f,-11.4f,31f,21.8f,4f,noise)
+        for (i in -2..2) {
+            round(i*3.4f,-6f,1.3f,11f,.65f,if(ivory) 0xaaffffff else 0x40ffffff)
+            round(i*3.4f-.65f,-6.5f,1.2f,11f,.6f,if(ivory) 0xffb8aa96 else 0xff222223)
+        }
+        restore()
+    }
+}
+
+internal class ReceiverSkin(val deck: Deck, finish: Finish) : Cabinet(finish) {
+    val roller = Thumbwheel(ivory)
+    private val regular = Typeface.create("sans-serif",Typeface.NORMAL)
+    private val medium = Typeface.create("sans-serif-medium",Typeface.NORMAL)
+    private val print = if (ivory) 0xff665c51.toInt() else 0xffb5aea4.toInt()
+    private val orange = 0xffed8c49.toInt()
     private fun Canvas.label(text: String,x: Float,y: Float,size: Float,color: Int,
                              tracking: Float = 0f, maxWidth: Float = 350f, strong: Boolean = false) {
         p.color = color
@@ -51,11 +88,7 @@ internal class ReceiverSkin(val deck: Deck, finish: Finish) {
 
     // This whole layer is recorded once per size/finish, independently of wheel motion.
     fun housing(c: Canvas) = with(c) {
-        val h = deck.height
-        val body = if (ivory) intArrayOf(0xfffff9ef.toInt(),0xfff2ece1.toInt(),0xffded6ca.toInt())
-            else intArrayOf(0xff434345.toInt(),0xff303033.toInt(),0xff252527.toInt())
-        round(0f,0f,deck.width,h,0f,RadialGradient(4f,20f,max(h,deck.width)*1.14f,body,null,Shader.TileMode.CLAMP))
-        round(0f,0f,deck.width,h,0f,noise)
+        surface(this,deck.width,deck.height)
         label("FARWAVE",deck.glassLeft+55f,deck.header,11.8f,print,.51f,130f,true)
         val top = deck.glassTop
         val gh = deck.glassHeight
@@ -70,16 +103,6 @@ internal class ReceiverSkin(val deck: Deck, finish: Finish) {
         round(2f,top+2f,w-4f,gh-3f,20f,vertical(top,top+gh,0x44000000,0x01000000,0x04000000,0x0bffefda))
         restore()
         grille(this)
-        save()
-        translate(deck.wheelX,deck.wheelY)
-        if (deck.landscape) rotate(-90f)
-        val gap = 25f*deck.wheelScale+6f
-        val pointer = Path().apply {
-            moveTo(-4f,-gap-6f); lineTo(4f,-gap-6f); lineTo(0f,-gap); close()
-        }
-        p.color = orange
-        drawPath(pointer,p)
-        restore()
     }
 
     private fun grille(c: Canvas) {
@@ -241,11 +264,13 @@ internal class ReceiverSkin(val deck: Deck, finish: Finish) {
     }
 
     fun gear(c: Canvas, pressed: Boolean) = with(c) {
+        save()
+        scale(.85f,.85f)
         p.style = Paint.Style.STROKE
         p.strokeWidth = 1.45f
         p.strokeJoin = Paint.Join.ROUND
         p.color = print
-        p.alpha = if (pressed) 245 else 164
+        p.alpha = if (pressed) 210 else 114
         val outline = Path()
         for (i in 0 until 8) {
             for (j in 0..3) {
@@ -261,33 +286,6 @@ internal class ReceiverSkin(val deck: Deck, finish: Finish) {
         drawCircle(0f,0f,3f,p)
         p.style = Paint.Style.FILL
         p.alpha = 255
-    }
-
-    // The cap travels between the two ends of a recessed, stationary switch plate.
-    fun powerSwitch(c: Canvas, position: Float, pressed: Boolean) = with(c) {
-        round(-33f,-14.5f,66f,29f,7f,vertical(-14f,14f,
-            if (ivory) 0xff9e9384 else 0xff171719,if (ivory) 0xfffffcf7 else 0xff626264))
-        round(-32f,-13.5f,64f,27f,6f,vertical(-13f,13f,0xff0b0b0b,0xff282625,0xff171616))
-        p.style = Paint.Style.STROKE
-        p.strokeWidth = 1.45f
-        p.strokeCap = Paint.Cap.ROUND
-        p.color = 0xffa19b90.toInt()
-        drawCircle(17f,0f,3.9f,p)
-        p.color = 0xffffb265.toInt()
-        drawLine(-17f,-4f,-17f,4f,p)
-        p.style = Paint.Style.FILL
-        save()
-        translate(-15f+30f*position,if (pressed) .75f else 0f)
-        round(-16.7f,-11.8f,34f,25f,5f,0x99000000)
-        round(-16f,-12.1f,32f,24f,4.6f,if (ivory) vertical(-12f,12f,0xffffffff,0xffc8bba7,0xff756a59)
-            else vertical(-12f,12f,0xff999899,0xff454446,0xff161516))
-        round(-15.5f,-11.4f,31f,21.8f,4f,if (ivory) vertical(-11f,10f,0xfff3ede3,0xffddd2c1)
-            else vertical(-11f,10f,0xff565658,0xff363639))
-        round(-15.5f,-11.4f,31f,21.8f,4f,noise)
-        for (i in -2..2) {
-            round(i*3.4f,-6f,1.3f,11f,.65f,if(ivory) 0xaaffffff else 0x40ffffff)
-            round(i*3.4f-.65f,-6.5f,1.2f,11f,.6f,if(ivory) 0xffb8aa96 else 0xff222223)
-        }
         restore()
     }
 }
