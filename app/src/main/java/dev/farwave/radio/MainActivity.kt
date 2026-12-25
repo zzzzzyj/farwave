@@ -5,6 +5,8 @@ import android.content.pm.ActivityInfo
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.view.HapticFeedbackConstants
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -136,6 +138,7 @@ private class Motion {
     var velocity by mutableFloatStateOf(0f)
     var spinning by mutableStateOf(false)
     var angle by mutableDoubleStateOf(0.0)
+    var lastTick = 0L
     var job: Job? = null
     fun stop() {
         job?.cancel()
@@ -161,6 +164,9 @@ private fun minuteClock(): Long {
 @Composable
 private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Unit) {
     val scope = rememberCoroutineScope()
+    val view = LocalView.current
+    val sounds = remember(view) { MechanicalSounds(view.context.applicationContext) }
+    DisposableEffect(sounds) { onDispose { sounds.release() } }
     val stations = radio.stations
     val index = radio.index
     val count = stations.size
@@ -196,7 +202,18 @@ private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Uni
             else -> if (visible) .24f else 0f
         },tween(320),label="light")
     }
+    fun haptic(detent: Boolean) {
+        view.performHapticFeedback(
+            if (detent) HapticFeedbackConstants.VIRTUAL_KEY
+            else HapticFeedbackConstants.CLOCK_TICK)
+    }
     fun move(to: Float, velocity: Float) {
+        val stamp = SystemClock.uptimeMillis()
+        if (motion.shift.roundToInt()!=to.roundToInt() && stamp-motion.lastTick>63) {
+            motion.lastTick = stamp
+            haptic(false)
+            sounds.detent()
+        }
         motion.angle = (motion.angle + Tuning.angularTravel(to-motion.shift)) % (2*PI)
         motion.shift = to
         motion.velocity = velocity
@@ -216,6 +233,7 @@ private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Uni
                 prev = frame
             } while (elapsed < 1f)
             motion.velocity = 0f
+            if (coast.target!=0) haptic(true)
             // Rebase only the station index. The aluminum retains its accumulated angle.
             motion.shift = 0f
             motion.spinning = false
@@ -376,7 +394,10 @@ private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Uni
                 if (drag == null) tween(135) else snap(),label="switch travel")
             fun togglePower() {
                 motion.stop()
+                haptic(true)
+                val wasOff = radio.poweredOff
                 radio.power()
+                if (wasOff != radio.poweredOff) sounds.power(wasOff)
             }
             Canvas(area(deck.switchX-42f,deck.header-27f,84f,54f,
                 if (visible) "关闭电源，长按定时" else "打开电源")
