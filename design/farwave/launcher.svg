@@ -1,9 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="144" height="144" viewBox="18 18 72 72">
-  <circle cx="54" cy="54" r="36" fill="#20585D"/>
-  <g transform="translate(54 54) scale(.66) translate(-54 -54)">
-    <path fill="#FFF2D4" d="M16,19H92V50H16Z"/>
-    <path fill="#20585D" d="M25,32h4v10h-4zM38,28h4v14h-4zM66,28h4v14h-4zM79,32h4v10h-4z"/>
-    <path fill="#E55252" d="M52,22h4v26h-4z"/>
-    <path fill="#A4DFD7" d="M17,61H91V65H17ZM17,72H91V76H17ZM17,83H91V87H17Z"/>
-  </g>
+  <circle cx="54" cy="54" r="36" fill="#F4EFE6"/>
+  <path fill="#161514" d="M34,30h40a8,8 0 0 1 8,8v32a8,8 0 0 1 -8,8h-40a8,8 0 0 1 -8,-8v-32a8,8 0 0 1 8,-8z"/>
+  <path fill="#C6B9A8" d="M40,44h1.8v16h-1.8zM46,40h1.8v24h-1.8zM52,44h1.8v16h-1.8zM58,44h1.8v16h-1.8zM64,40h1.8v24h-1.8zM70,44h1.8v16h-1.8z"/>
+  <path fill="#FFA243" d="M51.8,34h4.4a1.5,1.5 0 0 1 1.5,1.5v37a1.5,1.5 0 0 1 -1.5,1.5h-4.4a1.5,1.5 0 0 1 -1.5,-1.5v-37a1.5,1.5 0 0 1 1.5,-1.5z"/>
+  <path fill="#FFD397" d="M53.4,35.5h1.3v35h-1.3z"/>
 </svg>

@@ -88,10 +88,10 @@
 sh ./gradlew :app:assembleDebug
 ```
 
-生成的安装包位于 `app/build/outputs/apk/debug/远波.apk`。可以复制到手机安装，也可以在设备已开启 USB 调试并授权后运行以下命令。
+生成的安装包位于 `app/build/outputs/apk/debug/远波 Radio.apk`。可以复制到手机安装，也可以在设备已开启 USB 调试并授权后运行以下命令。
 
 ```sh
-adb install -r "app/build/outputs/apk/debug/远波.apk"
+adb install -r "app/build/outputs/apk/debug/远波 Radio.apk"
 ```
 
 覆盖安装需要新旧安装包签名一致。换电脑构建时，调试签名可能不同，建议先备份电台库。

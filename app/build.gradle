@@ -22,7 +22,7 @@ android {
     }
     kotlinOptions { jvmTarget = '17' }
     applicationVariants.all { variant ->
-        variant.outputs.all { outputFileName = '远波.apk' }
+        variant.outputs.all { outputFileName = '远波 Radio.apk' }
     }
 }
 
