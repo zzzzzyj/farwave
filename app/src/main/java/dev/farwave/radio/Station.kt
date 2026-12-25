@@ -11,8 +11,7 @@ data class Station(
     val url: String,
     val city: String = "",
     val zone: String = "",
-    val group: String = "",
-    val favorite: Boolean = false
+    val group: String = ""
 ) {
     // Do not publish private stream query parameters as media session IDs.
     val id by lazy { java.util.UUID.nameUUIDFromBytes(url.toByteArray()).toString() }
@@ -71,17 +70,17 @@ object Catalog {
     fun encode(stations: List<Station>): String = JSONObject().put("stations", JSONArray().apply {
         stations.forEach {
             put(JSONObject().put("name", it.name).put("url", it.url).put("city", it.city)
-                .put("zone", it.zone).put("group", it.group).put("favorite", it.favorite))
+                .put("zone", it.zone).put("group", it.group))
         }
     }).toString()
 
     fun parse(input: String): List<Station> {
         val raw = input.removePrefix("\uFEFF").trim()
         val output = mutableListOf<Station>()
-        fun add(url: String, name: String = "", city: String = "", zone: String = "", group: String = "", favorite: Boolean = false) {
+        fun add(url: String, name: String = "", city: String = "", zone: String = "", group: String = "") {
             if (!validUrl(url)) return
             output += Station(name.trim().ifBlank { URI(url).host }.take(100), url, city.trim().take(50),
-                zone.trim().takeIf(::validZone).orEmpty(), group.trim().take(40), favorite)
+                zone.trim().takeIf(::validZone).orEmpty(), group.trim().take(40))
         }
         when {
             raw.startsWith("{") || raw.startsWith("[") && !raw.startsWith("[playlist]", true) -> {
@@ -89,7 +88,7 @@ object Catalog {
                 for (i in 0 until array.length()) {
                     val s = array.optJSONObject(i) ?: continue
                     add(s.optString("url").trim(), s.optString("name"), s.optString("city"),
-                        s.optString("zone"), s.optString("group"), s.optBoolean("favorite"))
+                        s.optString("zone"), s.optString("group"))
                 }
             }
             raw.startsWith("[playlist]", true) -> {
@@ -121,13 +120,10 @@ object Catalog {
         return output.distinctBy { it.url }
     }
 
-    // A backup may restore favorites, but an ordinary playlist must never clear them.
+    // Keep local metadata when importing the same stream again.
     fun merge(existing: List<Station>, incoming: List<Station>): List<Station> {
         val byUrl = existing.associateByTo(linkedMapOf()) { it.url }
-        incoming.forEach { s ->
-            val old = byUrl[s.url]
-            byUrl[s.url] = old?.copy(favorite = old.favorite || s.favorite) ?: s
-        }
+        incoming.forEach { byUrl.putIfAbsent(it.url, it) }
         return byUrl.values.toList()
     }
 }

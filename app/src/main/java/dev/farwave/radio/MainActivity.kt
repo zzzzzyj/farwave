@@ -16,6 +16,8 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -106,6 +108,7 @@ class MainActivity : ComponentActivity() {
             )
             MaterialTheme(colorScheme=palette) {
                 var panel by remember { mutableStateOf(Panel.NONE) }
+                LaunchedEffect(radio.poweredOff) { if (radio.poweredOff) panel = Panel.NONE }
                 Box(Modifier.fillMaxSize().background(palette.surface), contentAlignment=Alignment.Center) {
                     Receiver(radio,prefs) { panel = it }
                     Panels(panel,radio,prefs) { panel = it }
@@ -119,7 +122,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Panel { NONE, LIST, BAND, SETTINGS, SLEEP, EDIT, DELETE }
+enum class Panel { NONE, LIST, SETTINGS, SLEEP, EDIT, DELETE }
 
 private class Motion {
     var shift by mutableFloatStateOf(0f)
@@ -153,11 +156,14 @@ private fun minuteClock(): Long {
 private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Unit) {
     val scope = rememberCoroutineScope()
     val view = LocalView.current
-    val stations = radio.channels
+    val stations = radio.stations
     val index = radio.index
     val count = stations.size
+    val visible = !radio.poweredOff
     val motion = remember { Motion() }
-    val position by remember(index,count) { derivedStateOf { wrapped(index+motion.shift.roundToInt(),count) } }
+    val position by remember(index,count,visible) {
+        derivedStateOf { if (visible) wrapped(index+motion.shift.roundToInt(),count) else index }
+    }
     val selected = stations[position]
     val now = minuteClock()
     val time = remember(selected,now) { selected.clock() }
@@ -170,11 +176,10 @@ private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Uni
         onDispose { radio.prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     val signal = if (motion.spinning) Signal.READY else radio.signal
-    val visible = !radio.poweredOff || motion.spinning
     val luminance = animateFloatAsState(if (visible) 1f else 0f,tween(390),label="glass")
     val line = when(signal) {
         Signal.CONNECTING -> "正在连接…"
-        Signal.ERROR -> "连接失败 · 按电源重试"
+        Signal.ERROR -> "连接失败 · 请换台或重开"
         else -> "${selected.location}   ·   $time"
     }
     val light = when(radio.signal) {
@@ -224,31 +229,40 @@ private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Uni
             // Rebase only the station index. The aluminum retains its accumulated angle.
             motion.shift = 0f
             motion.spinning = false
-            radio.tune(stations[wrapped(index+coast.target,count)])
+            if (visible && !radio.poweredOff && coast.target != 0)
+                radio.tune(stations[wrapped(index+coast.target,count)])
         }
     }
     fun step(delta: Int) {
         if (count>1) settle(0f,motion.shift.roundToInt()+delta)
-        else radio.message("当前波段只有一个电台")
+        else radio.message("只有一个电台")
     }
     fun commit() {
         val chosen = stations[wrapped(index+motion.shift.roundToInt(),count)]
         motion.stop()
-        if (radio.currentUrl != chosen.url) radio.tune(chosen)
+        if (!radio.poweredOff && radio.currentUrl != chosen.url) radio.tune(chosen)
     }
 
     val density = LocalDensity.current
     val insets = if (prefs.full) WindowInsets.displayCutout else WindowInsets.systemBars.union(WindowInsets.displayCutout)
     val top = insets.getTop(density)
     val bottom = insets.getBottom(density)
+    val left = insets.getLeft(density,LocalLayoutDirection.current)
+    val right = insets.getRight(density,LocalLayoutDirection.current)
     BoxWithConstraints(Modifier.fillMaxSize(),contentAlignment = Alignment.Center) {
-        val width = minOf(maxWidth,(maxHeight-with(density){ (top+bottom).toDp() })/1.52f)
-        val unit = width/400f
+        val wide = maxWidth > maxHeight
+        val w = maxWidth - with(density) { (left+right).toDp() }
+        val h = maxHeight - with(density) { (top+bottom).toDp() }
+        if (w <= 0.dp || h <= 0.dp) return@BoxWithConstraints
+        val unit = if (wide) minOf(h/400f,w/600f) else minOf(w/400f,h/608f)
         val px = with(density) { unit.toPx() }
-        val deck = remember(maxHeight,unit,top,bottom) { Deck(maxHeight/unit,top/px,bottom/px) }
+        val deck = remember(maxWidth,maxHeight,px,left,top,right,bottom,wide) {
+            Deck(maxWidth/unit,maxHeight/unit,left/px,top/px,right/px,bottom/px,wide)
+        }
+        DisposableEffect(deck,visible,stations,index) { onDispose { motion.stop() } }
         val skin = remember(deck,prefs.finish) { ReceiverSkin(deck,prefs.finish) }
-        Box(Modifier.width(width).fillMaxHeight()) {
-            // Independent display lists keep static perforations and keys out of the animation loop.
+        Box(Modifier.fillMaxSize()) {
+            // Independent display lists keep static perforations out of the animation loop.
             @Composable fun Layer(mod: Modifier = Modifier, draw: (android.graphics.Canvas)->Unit) {
                 Canvas(Modifier.fillMaxSize().then(mod).graphicsLayer()) {
                     val c = drawContext.canvas.nativeCanvas
@@ -260,8 +274,8 @@ private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Uni
             }
             // Rasterize the perforations and matte finish once. Limit cache memory on tablets.
             val shell = remember(skin,px) {
-                val scale = min(px, sqrt(3400000f/(400f*deck.height)))
-                android.graphics.Bitmap.createBitmap((400*scale).roundToInt(),(deck.height*scale).roundToInt(),
+                val scale = min(px, sqrt(3400000f/(deck.width*deck.height)))
+                android.graphics.Bitmap.createBitmap((deck.width*scale).roundToInt(),(deck.height*scale).roundToInt(),
                     android.graphics.Bitmap.Config.ARGB_8888).also {
                     val canvas = android.graphics.Canvas(it)
                     canvas.scale(scale,scale)
@@ -280,27 +294,34 @@ private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Uni
                 animationSpec=tween(110),label="station") { (title,detail) ->
                 Layer { skin.station(it,title,detail,end>now) }
             }
-            Canvas(Modifier.offset(unit*75,unit*(deck.wheelY-27)).size(unit*250,unit*54).graphicsLayer()) {
+            val wheelArea = Modifier.absoluteOffset(unit*(deck.wheelX-deck.wheelHitWidth/2),
+                unit*(deck.wheelY-deck.wheelHitHeight/2))
+                .size(unit*deck.wheelHitWidth,unit*deck.wheelHitHeight)
+            Canvas(wheelArea.graphicsLayer()) {
                 val c=drawContext.canvas.nativeCanvas
                 c.save()
                 c.translate(size.width/2,size.height/2)
-                c.scale(px,px)
+                if (wide) c.rotate(90f)
+                c.scale(px*deck.wheelScale,px*deck.wheelScale)
                 skin.roller.draw(c,motion.angle,motion.velocity)
                 c.restore()
             }
             fun area(x: Float,y: Float,w: Float,h: Float,description: String) =
-                Modifier.offset(unit*x,unit*y).size(unit*w,unit*h).semantics { contentDescription=description }
-            Box(area(20f,deck.glassTop,360f,deck.glassHeight,
+                Modifier.absoluteOffset(unit*x,unit*y).size(unit*w,unit*h).semantics { contentDescription=description }
+            if (visible) Box(area(deck.glassLeft,deck.glassTop,deck.glassWidth,deck.glassHeight,
                 "${selected.name} $line，打开电台列表").clickable { commit(); show(Panel.LIST) })
-            Box(area(12f,deck.wheelY-35f,64f,70f,"上一台").clickable { step(-1) })
-            Box(area(324f,deck.wheelY-35f,64f,70f,"下一台").clickable { step(1) })
-            Box(area(76f,deck.wheelY-35f,248f,70f,"调台滚轮，左右滑动换台")
+            Box(wheelArea
                 .semantics {
-                    customActions=listOf(CustomAccessibilityAction("上一台"){step(-1);true},
+                    contentDescription=when {
+                        !visible -> "调台滚轮，关机时不换台"
+                        wide -> "调台滚轮，上下滑动换台"
+                        else -> "调台滚轮，左右滑动换台"
+                    }
+                    if (visible) customActions=listOf(CustomAccessibilityAction("上一台"){step(-1);true},
                         CustomAccessibilityAction("下一台"){step(1);true})
                 }
-                .pointerInput(stations,index,px) {
-                    val pitch = Tuning.pitch * px
+                .pointerInput(stations,index,deck,visible) {
+                    val pitch = Tuning.pitch * px * deck.wheelScale
                     awaitEachGesture {
                         val first = awaitFirstDown()
                         // Catch a moving wheel at touch-down, before crossing the drag threshold.
@@ -316,57 +337,87 @@ private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Uni
                             val e = awaitPointerEvent().changes.find { it.id == first.id } ?: break
                             if (e.isConsumed) break
                             tracker.addPosition(e.uptimeMillis,e.position)
-                            if (!e.pressed) { ended = true; break }
-                            var dx = e.positionChange().x
+                            ended = !e.pressed
+                            val delta = e.positionChange()
+                            var dx = if (wide) delta.y else delta.x
                             if (!dragging) {
                                 pending += dx
-                                if (abs(pending)<viewConfiguration.touchSlop) continue
+                                if (abs(pending)<viewConfiguration.touchSlop) {
+                                    if (ended) break
+                                    continue
+                                }
                                 dragging = true
                                 motion.spinning = true
                                 dx = pending - sign(pending)*viewConfiguration.touchSlop
                             }
                             e.consume()
-                            if (count>1) move(motion.shift-dx/pitch,
+                            move(motion.shift-dx/pitch,
                                 -dx*1000f/pitch/(e.uptimeMillis-e.previousUptimeMillis).coerceAtLeast(1))
+                            if (ended) break
                         }
                         if (caught || dragging) {
-                            val speed = if (dragging && ended && count>1) -tracker.calculateVelocity().x/pitch else 0f
-                            settle(speed)
+                            val v = tracker.calculateVelocity()
+                            val speed = if (dragging && ended) -(if (wide) v.y else v.x)/pitch else 0f
+                            val target = if (ended && dragging && !caught)
+                                Tuning.shortStroke(motion.shift,speed) else null
+                            settle(speed,target)
                         }
                     }
                 })
-            val descriptions = listOf(if (radio.active) "关闭电源，长按定时" else "打开电源，长按定时",
-                "切换波段",if (selected.favorite) "取消收藏" else "收藏电台","电台列表，长按设置")
-            repeat(4) { i ->
-                val interaction = remember { MutableInteractionSource() }
-                val pressed by interaction.collectIsPressedAsState()
-                val travel = animateFloatAsState(if (pressed) 1f else 0f,tween(if(pressed) 55 else 125),label="key")
-                Box(area(deck.keyX(i)-44f,deck.keysY-43f,88f,86f,descriptions[i])
-                    .combinedClickable(interactionSource=interaction,indication=null,role=Role.Button,
-                        onLongClick=when (i) {
-                            0 -> ({commit(); show(Panel.SLEEP)})
-                            3 -> ({commit(); show(Panel.SETTINGS)})
-                            else -> null
-                        },
-                        onClick={
-                            commit()
-                            haptic(i==0)
-                            when (i) {
-                                0 -> radio.power()
-                                1 -> show(Panel.BAND)
-                                2 -> radio.favorite(radio.current)
-                                3 -> show(Panel.LIST)
-                            }
-                        })) {
-                    Canvas(Modifier.fillMaxSize().graphicsLayer()) {
-                        val c=drawContext.canvas.nativeCanvas
-                        c.save()
-                        c.translate(size.width/2,size.height/2)
-                        c.scale(px,px)
-                        skin.key(c,i,travel.value,selected.favorite)
-                        c.restore()
+            val gearInteraction = remember { MutableInteractionSource() }
+            val gearPressed by gearInteraction.collectIsPressedAsState()
+            Canvas(area(deck.gearX-27f,deck.header-27f,54f,54f,
+                if (visible) "电台列表，长按设置" else "收音机设置")
+                .combinedClickable(interactionSource=gearInteraction,indication=null,role=Role.Button,
+                    onLongClick={ commit(); show(Panel.SETTINGS) },
+                    onClick={
+                        commit()
+                        show(if (visible) Panel.LIST else Panel.SETTINGS)
+                    }).graphicsLayer()) {
+                val c=drawContext.canvas.nativeCanvas
+                c.save()
+                c.translate(size.width/2,size.height/2)
+                c.scale(px,px)
+                skin.gear(c,gearPressed)
+                c.restore()
+            }
+            val switchInteraction = remember { MutableInteractionSource() }
+            val pressed by switchInteraction.collectIsPressedAsState()
+            var drag by remember(visible,deck) { mutableStateOf<Float?>(null) }
+            val target = if (visible) 1f else 0f
+            val travel = animateFloatAsState(drag ?: target,
+                if (drag == null) tween(135) else snap(),label="switch travel")
+            fun togglePower() {
+                motion.stop()
+                haptic(true)
+                radio.power()
+            }
+            Canvas(area(deck.switchX-42f,deck.header-27f,84f,54f,
+                if (visible) "关闭电源，长按定时" else "打开电源")
+                .semantics { toggleableState = ToggleableState(visible) }
+                .pointerInput(deck,visible) {
+                    detectHorizontalDragGestures(
+                        onDragStart={ drag=target },
+                        onDragCancel={ drag=null },
+                        onDragEnd={
+                            val next = (drag ?: target) >= .5f
+                            drag=null
+                            if (next != visible) togglePower()
+                        }
+                    ) { change, delta ->
+                        change.consume()
+                        drag=((drag ?: target)+delta/(30f*px)).coerceIn(0f,1f)
                     }
                 }
+                .combinedClickable(interactionSource=switchInteraction,indication=null,role=Role.Switch,
+                    onLongClick=if (visible) ({ commit(); show(Panel.SLEEP) }) else null,
+                    onClick=::togglePower).graphicsLayer()) {
+                val c=drawContext.canvas.nativeCanvas
+                c.save()
+                c.translate(size.width/2,size.height/2)
+                c.scale(px,px)
+                skin.powerSwitch(c,travel.value,pressed || drag!=null)
+                c.restore()
             }
         }
     }

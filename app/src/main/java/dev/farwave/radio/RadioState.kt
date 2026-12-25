@@ -38,13 +38,11 @@ class RadioState(private val context: Context) : Player.Listener {
 
     var stations by mutableStateOf(loadStations())
         private set
-    var band by mutableStateOf(prefs.getString("band", "").orEmpty())
-        private set
     var currentUrl by mutableStateOf(prefs.getString("current", null) ?: stations.first().url)
         private set
     var signal by mutableStateOf(Signal.READY)
         private set
-    var poweredOff by mutableStateOf(false)
+    var poweredOff by mutableStateOf(true)
         private set
     private var controller: MediaController? = null
     private var released = false
@@ -52,12 +50,10 @@ class RadioState(private val context: Context) : Player.Listener {
         ComponentName(context, RadioService::class.java))).buildAsync()
 
     val active get() = signal == Signal.LIVE || signal == Signal.CONNECTING
-    val channels by derivedStateOf { members(band).ifEmpty { stations } }
-    val index get() = channels.indexOfFirst { it.url == currentUrl }.coerceAtLeast(0)
-    val current get() = channels[index]
+    val index get() = stations.indexOfFirst { it.url == currentUrl }.coerceAtLeast(0)
+    val current get() = stations[index]
 
     init {
-        if (members(band).none { it.url == currentUrl }) band = ""
         if (stations.none { it.url == currentUrl }) currentUrl = stations.first().url
         connection.addListener({
             if (released || connection.isCancelled) return@addListener
@@ -66,7 +62,6 @@ class RadioState(private val context: Context) : Player.Listener {
                 player.addListener(this)
                 val playing = stations.find { it.id == player.currentMediaItem?.mediaId }
                 if (player.playWhenReady && playing != null) {
-                    if (channels.none { it.url == playing.url }) band = ""
                     currentUrl = playing.url
                 }
                 updateSignal(player)
@@ -84,47 +79,21 @@ class RadioState(private val context: Context) : Player.Listener {
             else -> Signal.READY
         }
         if (active) poweredOff = false
+        else if (player.currentMediaItem == null) poweredOff = true
     }
 
     fun message(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
 
-    fun members(key: String) = when (key) {
-        "" -> stations
-        "*" -> stations.filter { it.favorite }
-        else -> stations.filter { "g:" + it.group == key }
-    }
-    fun bandLabel(key: String) = when (key) {
-        "" -> "全部电台"
-        "*" -> "我的收藏"
-        else -> key.removePrefix("g:")
-    }
-
-    fun changeBand(key: String) {
-        val choices = members(key)
-        if (choices.isEmpty()) return message("按 MEM 键收藏喜欢的电台")
-        band = key
-        tune(choices.firstOrNull { it.url == currentUrl } ?: choices.first())
-    }
-
-    private fun rememberSelection() {
-        prefs.edit().putString("current", currentUrl).putString("band", band).apply()
-    }
-
     fun tune(s: Station) {
         val changed = s.url != currentUrl
-        if (members(band).none { it.url == s.url }) band = ""
         currentUrl = s.url
-        rememberSelection()
+        prefs.edit().putString("current", currentUrl).apply()
         if (!changed) return
-        if (active) play() else {
-            controller?.clearMediaItems()
-            signal = Signal.READY
-            poweredOff = false
-        }
+        if (!poweredOff) play()
     }
 
     fun power() {
-        if (active) {
+        if (!poweredOff) {
             controller?.run { pause(); stop(); clearMediaItems() }
             signal = Signal.READY
             poweredOff = true
@@ -155,23 +124,13 @@ class RadioState(private val context: Context) : Player.Listener {
         stations = ordered
         prefs.edit().putString("stations", serialized).apply()
         if (selected != null) tune(selected)
-        else if (members(band).none { it.url == currentUrl }) {
-            band = ""
-            rememberSelection()
-        }
         return true
-    }
-
-    fun favorite(s: Station) {
-        if (update(stations.map { if (it.url == s.url) it.copy(favorite = !it.favorite) else it })) {
-            message(if (s.favorite) "已取消收藏" else "已收藏 " + s.name)
-        }
     }
 
     fun remove(s: Station) {
         val rest = stations.filterNot { it.url == s.url }
         if (rest.isEmpty()) return message("请至少保留一个电台")
-        if (s.url == currentUrl && active) power()
+        if (s.url == currentUrl && !poweredOff) power()
         update(rest, if (s.url == currentUrl) rest.first() else null)
     }
 

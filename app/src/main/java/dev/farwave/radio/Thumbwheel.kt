@@ -9,15 +9,20 @@ import kotlin.math.*
  * Geometry is identical at rest and in motion. No scrolling bitmap or frame atlas.
  */
 internal class Thumbwheel(private val ivory: Boolean) {
+    companion object {
+        private const val half = 133f
+        const val width = 2f * (half + 3f)
+        private val edgeAngle = asin(half.toDouble() / Tuning.radius)
+    }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val aperture = Path().apply { addRoundRect(-120f,-22f,120f,22f,8f,8f,Path.Direction.CW) }
+    private val aperture = Path().apply { addRoundRect(-half,-22f,half,22f,8f,8f,Path.Direction.CW) }
     private val rim = LinearGradient(0f,-25f,0f,25f,
         if (ivory) 0xffa19482.toInt() else 0xff151516.toInt(),
         if (ivory) 0xfffffcf1.toInt() else 0xff646362.toInt(),Shader.TileMode.CLAMP)
     private val depth = LinearGradient(0f,-22f,0f,22f,
         intArrayOf(0xda090707.toInt(),0x5e110c08,0x04110b04,0x00ffffff,0x250c0906,0x900a0704.toInt(),0xef0a0807.toInt()),
         floatArrayOf(0f,.07f,.16f,.32f,.78f,.94f,1f),Shader.TileMode.CLAMP)
-    private val sides = LinearGradient(-120f,0f,120f,0f,
+    private val sides = LinearGradient(-half,0f,half,0f,
         intArrayOf(0xe5060403.toInt(),0x52060403,0x00060403,0x00060403,0x58060403,0xec060403.toInt()),
         floatArrayOf(0f,.07f,.24f,.73f,.93f,1f),Shader.TileMode.CLAMP)
     private val bevel = LinearGradient(0f,-20f,0f,-16f,0x00ffffff,0x7dfff3e7,Shader.TileMode.CLAMP)
@@ -35,20 +40,20 @@ internal class Thumbwheel(private val ivory: Boolean) {
 
     fun draw(c: Canvas, angle: Double, speed: Float) = with(c) {
         paint.shader = rim
-        drawRoundRect(-123f,-24.5f,123f,25f,10f,10f,paint)
+        drawRoundRect(-half-3f,-24.5f,half+3f,25f,10f,10f,paint)
         paint.shader = null
         paint.color = Color.rgb(19,17,15)
-        drawRoundRect(-121f,-23f,121f,23f,9f,9f,paint)
+        drawRoundRect(-half-1f,-23f,half+1f,23f,9f,9f,paint)
         save()
         clipPath(aperture)
         // Interpolate ridge contrast at high speed to avoid temporal aliasing.
         val contrast = (1f / (1f + speed*speed*.036f)).coerceAtLeast(.16f)
-        val first = floor((-1.26 - angle)/Tuning.step).toInt()
-        for (i in first..first+54) {
+        val first = floor((-edgeAngle - angle)/Tuning.step).toInt()
+        val end = ceil((edgeAngle - angle)/Tuning.step).toInt()
+        for (i in first until end) {
             val a = angle + i*Tuning.step
             val x0 = Tuning.project(a)
             val x1 = Tuning.project(a+Tuning.step)
-            if (x1 < -120 || x0 > 120) continue
             val dx = x1 - x0
             val normal = a+Tuning.step*.5
             val ambient = cos(normal).toFloat()
@@ -73,9 +78,9 @@ internal class Thumbwheel(private val ivory: Boolean) {
             paint.shader = null
         }
         paint.shader = depth
-        drawRect(-120f,-22f,120f,22f,paint)
+        drawRect(-half,-22f,half,22f,paint)
         paint.shader = sides
-        drawRect(-120f,-22f,120f,22f,paint)
+        drawRect(-half,-22f,half,22f,paint)
         paint.shader = null
         restore()
     }

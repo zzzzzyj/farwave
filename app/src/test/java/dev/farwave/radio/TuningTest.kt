@@ -5,6 +5,17 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class TuningTest {
+    @Test fun shortSwipesStepExactlyOnceInEitherDirection() {
+        for (dir in listOf(-1,1)) {
+            assertEquals(0, Tuning.shortStroke(dir*.20f,dir*12f))
+            assertEquals(dir, Tuning.shortStroke(dir*.30f,0f))
+            assertEquals(dir, Tuning.shortStroke(dir*.30f,-dir*.1f))
+            assertEquals(dir, Tuning.shortStroke(dir*.95f,dir*20f))
+            assertEquals(0, Tuning.shortStroke(dir*.35f,-dir*4f))
+            assertNull(Tuning.shortStroke(dir*1.1f,dir*14f))
+        }
+    }
+
     @Test fun detentsPreserveAngleAcrossBothWraps() {
         val start = Tuning.angularTravel(3.25f)
         assertEquals(start, Tuning.angularTravel(3f)+Tuning.angularTravel(.25f),1e-7)

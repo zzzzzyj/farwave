@@ -5,7 +5,7 @@ import org.junit.Test
 
 class CatalogTest {
     @Test fun presetsAreDistinctAndRoundTrip() {
-        val all = Station.presets.mapIndexed { i,s -> s.copy(favorite = i==2) }
+        val all = Station.presets
         assertEquals(14, all.size)
         assertEquals(all.size, all.map { it.url }.toSet().size)
         assertEquals(all,Catalog.parse(Catalog.encode(all)))
@@ -19,7 +19,7 @@ class CatalogTest {
         })
     }
     @Test fun upgradePreservesLibraryAndHonorsDeletions() {
-        val edited = Station.china.first().copy(name="常听新闻",group="早上",favorite=true)
+        val edited = Station.china.first().copy(name="常听新闻",group="早上")
         val own = Station("我的台","https://example.org/live")
         val old = listOf(own,Station.presets.last(),edited)
         val upgraded = Catalog.upgrade(old,0)
@@ -33,12 +33,12 @@ class CatalogTest {
         assertEquals("中国之声",Station.presets.first().name)
     }
     @Test fun existingCatalogReordersWithoutRestoringOrOverwriting() {
-        val favorite = Station.presets.last().copy(favorite=true)
+        val overseas = Station.presets.last()
         val custom = Station("本地新闻","https://example.org/local",group="中国")
         val own = Station("私人分组","https://example.org/custom",group="我的")
-        val renamed = Station.china[2].copy(name="北京台",favorite=true)
-        val saved = listOf(favorite, custom, own, renamed)
-        val ordered = listOf(custom,renamed,favorite,own)
+        val renamed = Station.china[2].copy(name="北京台")
+        val saved = listOf(overseas, custom, own, renamed)
+        val ordered = listOf(custom,renamed,overseas,own)
         assertEquals(ordered,Catalog.upgrade(saved,1))
         assertEquals(ordered,Catalog.chinaFirst(ordered))
     }
@@ -51,11 +51,12 @@ class CatalogTest {
         assertEquals(Station("One","http://example.org/stream?x=1"),
             Catalog.parse("[playlist]\nTitle1=One\nFile1=http://example.org/stream?x=1").single())
     }
-    @Test fun mergeHonorsEditsAndRestoresFavorites() {
-        val one = Station.presets.first()
-        val edited = one.copy(name="edited")
-        val result = Catalog.merge(listOf(edited),listOf(one.copy(favorite=true)))
-        assertEquals(listOf(edited.copy(favorite=true)), Catalog.merge(result,listOf(one)))
+    @Test fun oldBackupKeepsStationAndHonorsLocalEdits() {
+        val old = Catalog.parse("""[{"name":"A","url":"https://example.org","favorite":true}]""")
+        assertEquals(Station("A","https://example.org"),old.single())
+        val local = listOf(old.single().copy(name="edited"))
+        assertEquals(local, Catalog.merge(local,old))
+        assertFalse(Catalog.encode(old).contains("favorite"))
     }
     @Test fun wrapBothDirections() {
         assertEquals(4, wrapped(-1,5))

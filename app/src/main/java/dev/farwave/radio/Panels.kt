@@ -100,8 +100,8 @@ fun Panels(panel: Panel, radio: RadioState, prefs: Preferences, show: (Panel) ->
     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.BottomCenter) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha=.46f*openness))
             .clickable(remember { MutableInteractionSource() },null) { back() })
-        Surface(modifier = Modifier.fillMaxWidth().widthIn(max=540.dp).imePadding()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+        Surface(modifier = Modifier.widthIn(max=540.dp).fillMaxWidth().imePadding()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
             .heightIn(max=685.dp).graphicsLayer { translationY=(1f-openness)*size.height },
             shape=RoundedCornerShape(topStart=28.dp,topEnd=28.dp),color=colors.surface,
             contentColor=colors.onSurface, border=BorderStroke(1.dp,colors.outlineVariant)) {
@@ -116,7 +116,6 @@ fun Panels(panel: Panel, radio: RadioState, prefs: Preferences, show: (Panel) ->
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     val title = when(page) {
                         Panel.LIST -> "电台列表"
-                        Panel.BAND -> "切换波段"
                         Panel.SETTINGS -> "收音机设置"
                         Panel.SLEEP -> "定时关闭"
                         Panel.EDIT -> if (editing == null) "添加电台" else "编辑电台"
@@ -146,7 +145,7 @@ fun Panels(panel: Panel, radio: RadioState, prefs: Preferences, show: (Panel) ->
                                 Row(verticalAlignment=Alignment.CenterVertically) {
                                     Column(Modifier.weight(1f).clickable { radio.tune(s); show(Panel.NONE) }
                                         .padding(vertical=14.dp)) {
-                                        Text((if(s.favorite) "★ " else "")+s.name, maxLines=1,
+                                        Text(s.name, maxLines=1,
                                             overflow=TextOverflow.Ellipsis,fontWeight=FontWeight.SemiBold,
                                             color=if (s.url == radio.currentUrl) amber else colors.onSurface)
                                         Text(listOf(s.group,s.city).filter(String::isNotBlank).distinct()
@@ -159,20 +158,6 @@ fun Panels(panel: Panel, radio: RadioState, prefs: Preferences, show: (Panel) ->
                         }
                         Text("支持 M3U、PLS、JSON 和纯文本地址列表",color=colors.onSurfaceVariant,
                             fontSize=12.sp,modifier=Modifier.padding(top=12.dp))
-                    }
-                    Panel.BAND -> {
-                        val groups = listOf("","*") + radio.stations.map { it.group }.filter { it.isNotBlank() }
-                            .distinct().map { "g:$it" }
-                        LazyColumn(Modifier.weight(1f,fill=false)) {
-                            items(groups) { group ->
-                                val size = radio.members(group).size
-                                Text((if (radio.band == group) "●  " else "") + radio.bandLabel(group) + "    $size",
-                                    Modifier.fillMaxWidth().clickable {
-                                        radio.changeBand(group)
-                                        if (size>0) show(Panel.NONE)
-                                    }.padding(vertical=16.dp),color=if (radio.band==group) amber else colors.onSurface)
-                            }
-                        }
                     }
                     Panel.SETTINGS -> Settings(radio,prefs,show)
                     Panel.SLEEP -> SleepDrawer(radio,show)
@@ -200,7 +185,7 @@ private fun Editor(original: Station?, radio: RadioState, show: (Panel) -> Unit)
         OutlinedTextField(name,{name=it.take(100)},label={Text("电台名称")},singleLine=true,modifier=Modifier.fillMaxWidth())
         OutlinedTextField(url,{url=it.trim()},label={Text("直播地址 · HTTP / HTTPS")},
             keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Uri),maxLines=3,modifier=Modifier.fillMaxWidth())
-        OutlinedTextField(group,{group=it.take(40)},label={Text("波段分组（可选）")},singleLine=true,modifier=Modifier.fillMaxWidth())
+        OutlinedTextField(group,{group=it.take(40)},label={Text("分组（可选）")},singleLine=true,modifier=Modifier.fillMaxWidth())
         OutlinedTextField(city,{city=it.take(50)},label={Text("城市（可选）")},singleLine=true,modifier=Modifier.fillMaxWidth())
         OutlinedTextField(zone,{zone=it.trim()},label={Text("时区，如 Asia/Shanghai")},singleLine=true,
             supportingText={Text("留空使用手机时区")},modifier=Modifier.fillMaxWidth())
@@ -216,7 +201,7 @@ private fun Editor(original: Station?, radio: RadioState, show: (Panel) -> Unit)
                     else -> ""
                 }
                 if (error.isEmpty()) {
-                    val s = Station(name.trim(),url,city.trim(),zone,group.trim(),original?.favorite ?: false)
+                    val s = Station(name.trim(),url,city.trim(),zone,group.trim())
                     val list = if (original==null) radio.stations+s else radio.stations.map { if(it==original) s else it }
                     val select = original == null || original.url == radio.currentUrl
                     if (radio.update(list, if (select) s else null)) show(if (select) Panel.NONE else Panel.LIST)
@@ -264,15 +249,15 @@ private fun Settings(radio: RadioState, prefs: Preferences, show: (Panel)->Unit)
         }
         HorizontalDivider()
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-            TextButton(onClick={show(Panel.SLEEP)}) { Text("定时关闭") }
+            TextButton(enabled=!radio.poweredOff,onClick={show(Panel.SLEEP)}) { Text("定时关闭") }
             TextButton(onClick={
                 if (radio.update(Catalog.merge(radio.stations,Station.presets)))
                     radio.message("已补回缺少的预设电台")
             }) { Text("补回内置电台") }
         }
-        Text("滑动滚轮预选，松手换台。按电源键播放或关闭，长按可定时。其余三键依次为波段、收藏和电台列表。长按列表键打开设置。",
+        Text("开机后，竖屏左右拨动、横屏上下拨动滚轮换台。关机时滚轮可以转动，选台保持不变。轻点或左右拨动右上角开关可开关机，开机后长按开关可定时。点齿轮打开电台列表，长按进入设置。",
             color=colors.onSurfaceVariant,fontSize=13.sp,lineHeight=21.sp)
-        Text("FARWAVE    /    R-03    ·    ${BuildConfig.VERSION_NAME}",Modifier.padding(top=10.dp),fontSize=12.sp,color=colors.primary)
+        Text("FARWAVE    ·    ${BuildConfig.VERSION_NAME}",Modifier.padding(top=10.dp),fontSize=12.sp,color=colors.primary)
     }
 }
 

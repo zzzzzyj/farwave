@@ -5,12 +5,21 @@ import kotlin.math.*
 /** One channel is one detent. Positive travel advances the dial and moves the metal left. */
 object Tuning {
     const val pitch = 71f
-    const val radius = 129f
+    const val radius = 143f
     const val flutes = 132
     const val step = 2 * PI / flutes
 
     fun angularTravel(detents: Float) = -detents.toDouble() * pitch / radius
     fun project(angle: Double) = (radius * sin(angle)).toFloat()
+
+    // A short stroke from rest is a single step, even when released quickly.
+    // Settle a reversal to the nearest station. Longer pulls retain inertia.
+    fun shortStroke(shift: Float, velocity: Float): Int? = when {
+        abs(shift) >= 1f -> null
+        abs(shift) < .28f -> 0
+        shift * velocity < 0 && abs(velocity) > 1f -> shift.roundToInt()
+        else -> sign(shift).toInt()
+    }
 
     // Integrate a release down to the next detent with no jump in position or end velocity.
     // A cubic Hermite segment lets slow pulls return against the spring without overshoot.
