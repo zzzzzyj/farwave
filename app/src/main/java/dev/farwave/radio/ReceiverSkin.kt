@@ -9,7 +9,7 @@ enum class Finish { CARBON, IVORY }
 internal open class Cabinet(finish: Finish) {
     protected val ivory = finish == Finish.IVORY
     protected val p = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val noise = BitmapShader(Bitmap.createBitmap(IntArray(192*192) {
+    protected val noise = BitmapShader(Bitmap.createBitmap(IntArray(192*192) {
         val a = Random.nextInt(if (ivory) 12 else 9)
         (a shl 24) or if (Random.nextBoolean()) 0xffffff else 0
     },192,192,Bitmap.Config.ARGB_8888),Shader.TileMode.REPEAT,Shader.TileMode.REPEAT).apply {
@@ -35,34 +35,6 @@ internal open class Cabinet(finish: Finish) {
         round(0f,0f,width,height,0f,RadialGradient(4f,20f,max(height,width)*1.14f,body,null,Shader.TileMode.CLAMP))
         round(0f,0f,width,height,0f,noise)
     }
-
-    // The cap travels between the two ends of a recessed, stationary switch plate.
-    fun powerSwitch(c: Canvas, position: Float, pressed: Boolean) = with(c) {
-        round(-33f,-14.5f,66f,29f,7f,vertical(-14f,14f,
-            if (ivory) 0xff9e9384 else 0xff171719,if (ivory) 0xfffffcf7 else 0xff626264))
-        round(-32f,-13.5f,64f,27f,6f,vertical(-13f,13f,0xff0b0b0b,0xff282625,0xff171616))
-        p.style = Paint.Style.STROKE
-        p.strokeWidth = 1.45f
-        p.strokeCap = Paint.Cap.ROUND
-        p.color = 0xffa19b90.toInt()
-        drawCircle(17f,0f,3.9f,p)
-        p.color = 0xffffb265.toInt()
-        drawLine(-17f,-4f,-17f,4f,p)
-        p.style = Paint.Style.FILL
-        save()
-        translate(-15f+30f*position,if (pressed) .75f else 0f)
-        round(-16.7f,-11.8f,34f,25f,5f,0x99000000)
-        round(-16f,-12.1f,32f,24f,4.6f,if (ivory) vertical(-12f,12f,0xffffffff,0xffc8bba7,0xff756a59)
-            else vertical(-12f,12f,0xff999899,0xff454446,0xff161516))
-        round(-15.5f,-11.4f,31f,21.8f,4f,if (ivory) vertical(-11f,10f,0xfff3ede3,0xffddd2c1)
-            else vertical(-11f,10f,0xff565658,0xff363639))
-        round(-15.5f,-11.4f,31f,21.8f,4f,noise)
-        for (i in -2..2) {
-            round(i*3.4f,-6f,1.3f,11f,.65f,if(ivory) 0xaaffffff else 0x40ffffff)
-            round(i*3.4f-.65f,-6.5f,1.2f,11f,.6f,if(ivory) 0xffb8aa96 else 0xff222223)
-        }
-        restore()
-    }
 }
 
 internal class ReceiverSkin(val deck: Deck, finish: Finish) : Cabinet(finish) {
@@ -71,6 +43,47 @@ internal class ReceiverSkin(val deck: Deck, finish: Finish) : Cabinet(finish) {
     private val medium = Typeface.create("sans-serif-medium",Typeface.NORMAL)
     private val print = if (ivory) 0xff665c51.toInt() else 0xffb5aea4.toInt()
     private val orange = 0xffed8c49.toInt()
+
+    private val keySeat = if (ivory) vertical(-18f,18f,0xffafa596,0xfffef9f0)
+        else vertical(-18f,18f,0xff19191b,0xff535356)
+    private val cap = if (ivory) vertical(-16f,16f,0xfff8f3ea,0xffe7dfd2)
+        else vertical(-16f,16f,0xff48484b,0xff353538)
+    private val glow = RadialGradient(0f,0f,12f,0x36ff922e,0x00ff922e,Shader.TileMode.CLAMP)
+    private val powerMark = Path().apply {
+        addArc(-6.6f,-6.1f,6.6f,7.1f,-55f,290f)
+        moveTo(0f,-7.6f)
+        lineTo(0f,-.3f)
+    }
+
+    fun powerKey(c: Canvas, depth: Float, light: Float) = with(c) {
+        // A shallow recess keeps the key close to the finish of the cabinet.
+        round(-18f,-18f,36f,36f,18f,keySeat)
+        round(-17.3f,-17.3f,34.6f,34.6f,17.3f,if (ivory) 0xffb8ad9f else 0xff202022)
+        save()
+        translate(0f,2.2f*depth-1.1f)
+        val scale = 1f-.025f*depth
+        scale(scale,scale)
+        round(-16.4f,-16.4f,32.8f,32.8f,16.4f,cap)
+        round(-16.4f,-16.4f,32.8f,32.8f,16.4f,noise)
+        round(-16.4f,-16.4f,32.8f,32.8f,16.4f,Color.argb((24*depth).toInt(),20,14,8).toLong())
+        if (light > 0f) {
+            p.color = Color.WHITE
+            p.alpha = (255*light).roundToInt()
+            p.shader = glow
+            drawCircle(0f,0f,12f,p)
+            p.shader = null
+        }
+        p.style = Paint.Style.STROKE
+        p.strokeCap = Paint.Cap.ROUND
+        p.strokeWidth = 1.75f
+        p.color = if (ivory) 0xff958a7c.toInt() else 0xff929091.toInt()
+        drawPath(powerMark,p)
+        p.color = Color.argb((255*light).toInt(),255,if (ivory) 132 else 181,76)
+        drawPath(powerMark,p)
+        p.style = Paint.Style.FILL
+        restore()
+    }
+
     private fun Canvas.label(text: String,x: Float,y: Float,size: Float,color: Int,
                              tracking: Float = 0f, maxWidth: Float = 350f, strong: Boolean = false) {
         p.color = color
@@ -154,9 +167,20 @@ internal class ReceiverSkin(val deck: Deck, finish: Finish) : Cabinet(finish) {
         }
     }
 
-    private val needle = RadialGradient(0f,0f,1f,
-        intArrayOf(0x99ff942a.toInt(),0x38ff8025,0x00ff8c37),
-        floatArrayOf(0f,.35f,1f),Shader.TileMode.CLAMP)
+    private val needle = vertical(-1f,1f,0xffffac50,0xffffd692,0xffff9539)
+    private val reflection = RadialGradient(0f,0f,1f,0x61ff8f31,0x00ff8f31,Shader.TileMode.CLAMP)
+
+    private fun Canvas.pointer(length: Float, upright: Boolean) {
+        save()
+        if (upright) rotate(-90f)
+        save()
+        scale(length*.78f,8f)
+        round(-1f,-1f,2f,2f,1f,reflection)
+        restore()
+        round(-length/2,-1f,length,2f,1f,needle)
+        restore()
+    }
+
     fun scale(c: Canvas, channel: Int, count: Int, offset: Float) = with(c) {
         val gh = deck.glassHeight
         if (deck.landscape) {
@@ -186,14 +210,8 @@ internal class ReceiverSkin(val deck: Deck, finish: Finish) : Cabinet(finish) {
             p.color = Color.argb(alpha,217,202,183)
             drawLine(x,base,x,base-gh*(if (major) .092f else if (long) .057f else .031f),p)
         }
-        val h = gh*.21f
-        save()
         translate(200f,base)
-        scale(12f,.79f*h)
-        round(-1f,-1f,2f,2f,1f,needle)
-        restore()
-        round(199f,base-h*.5f,2f,h,1f,0xffffa243)
-        round(199.45f,base-h*.49f,.95f,h*.98f,.5f,0xffffd397)
+        pointer(gh*.21f,upright=true)
         restore()
         restore()
     }
@@ -205,7 +223,7 @@ internal class ReceiverSkin(val deck: Deck, finish: Finish) : Cabinet(finish) {
         val x = deck.glassLeft+deck.glassWidth-57f
         val pitch = half*.46f
         save()
-        clipRect(x-18f,center-half,x+53f,center+half)
+        clipRect(x-23f,center-half,x+53f,center+half)
         for (tick in -24..24) {
             val value = channel+tick/8f
             if (count < 5 && value !in 1f..count.toFloat()) continue
@@ -225,12 +243,7 @@ internal class ReceiverSkin(val deck: Deck, finish: Finish) : Cabinet(finish) {
             drawLine(x,y,x+when { major -> 15f; tick%4==0 -> 10f; else -> 5f },y,p)
         }
         translate(x,center)
-        save()
-        scale(25f,10f)
-        round(-1f,-1f,2f,2f,1f,needle)
-        restore()
-        round(-14f,-1f,30f,2f,1f,0xffffa243)
-        round(-14f,-.48f,30f,.96f,.48f,0xffffd397)
+        pointer(32f,upright=false)
         restore()
     }
 
@@ -238,10 +251,23 @@ internal class ReceiverSkin(val deck: Deck, finish: Finish) : Cabinet(finish) {
         val gh = deck.glassHeight
         val y = deck.glassTop
         if (deck.landscape) {
-            val usable = deck.glassWidth-96f
-            val x = deck.glassLeft+16f+usable/2
+            // Reserve 80 units for the dial, borrowing from the left inset for six-character names.
+            val usable = max(88f,deck.glassWidth-96f)
+            val x = deck.glassLeft+deck.glassWidth-80f-usable/2
             label(name,x,y+gh*.45f,26f,0xffffb262.toInt(),.035f,usable,true)
-            label(line,x,y+gh*.61f,14f,0xffc6b9a8.toInt(),.025f,usable)
+            // Keep the time or recovery hint visible on short landscape displays.
+            val detailY = y+gh*.61f
+            val detailColor = 0xffc6b9a8.toInt()
+            val separator = line.lastIndexOf('·')
+            p.typeface = regular
+            p.textSize = 13f
+            p.letterSpacing = .025f
+            if (separator > 0 && p.measureText(line) > usable) {
+                label(line.substring(0,separator).trimEnd(),x,detailY,14f,detailColor,.025f,usable)
+                label(line.substring(separator+1).trimStart(),x,detailY+17f,14f,detailColor,.025f,usable)
+            } else {
+                label(line,x,detailY,14f,detailColor,.025f,usable)
+            }
             if (sleep) {
                 p.color = orange
                 drawCircle(x,y+gh*.79f,5.4f,p)

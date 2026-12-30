@@ -160,7 +160,7 @@ fun Panels(panel: Panel, radio: RadioState, prefs: Preferences, show: (Panel) ->
                         Text(if (radio.poweredOff) "关机时可管理电台，开机后可选台" else "支持 M3U、PLS、JSON 和纯文本地址列表",color=colors.onSurfaceVariant,
                             fontSize=12.sp,modifier=Modifier.padding(top=12.dp))
                     }
-                    Panel.SETTINGS -> Settings(radio,prefs,cabinet,show)
+                    Panel.SETTINGS -> Settings(radio,prefs,show)
                     Panel.SLEEP -> SleepDrawer(radio,show)
                     Panel.EDIT -> Editor(editing,radio,show)
                     Panel.DELETE -> {

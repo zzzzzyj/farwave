@@ -1,3 +1,4 @@
 <resources>
-    <color name="launcher_ivory">#F4EFE6</color>
+    <color name="launcher_slate">#2C404D</color>
+    <color name="launcher_navy">#101F2B</color>
 </resources>

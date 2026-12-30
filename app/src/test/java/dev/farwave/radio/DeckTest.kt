@@ -12,8 +12,9 @@ class DeckTest {
             assertTrue(d.grilleTop < d.grilleBottom)
             assertTrue(d.grilleBottom < d.wheelY-d.wheelHitHeight/2)
             assertTrue(d.header+27f < d.glassTop)
-            assertTrue(d.gearX+27f < d.switchX-42f)
-            assertTrue(d.switchX+42f <= d.width)
+            assertTrue(d.gearX+27f < d.switchX-27f)
+            assertTrue(d.switchX+27f <= d.width)
+            assertTrue(d.header >= 32f+27f)
         }
     }
 
@@ -23,15 +24,19 @@ class DeckTest {
             assertEquals(d.glassTop,d.grilleTop,.001f)
             assertEquals(d.glassTop+d.glassHeight,d.grilleBottom,.001f)
             assertTrue(d.glassLeft >= left)
-            assertEquals(w*.367f,d.glassWidth,.001f)
-            assertEquals(left+w*.455f,d.grilleX-d.grilleWidth/2,.001f)
+            assertEquals(left+w*.041f,d.glassLeft,.001f)
+            assertEquals(w*.295f,d.glassWidth,.001f)
+            assertEquals(w*.466f,d.grilleWidth,.001f)
+            assertEquals(w*.043f,d.grilleX-d.grilleWidth/2-d.glassLeft-d.glassWidth,.001f)
             assertEquals(left+w*.845f,d.grilleX+d.grilleWidth/2,.001f)
-            assertTrue(d.glassLeft+d.glassWidth < d.grilleX-d.grilleWidth/2)
+            assertEquals(left+w*.914f,d.wheelX,.001f)
             assertTrue(d.grilleX+d.grilleWidth/2 < d.wheelX-d.wheelHitWidth/2)
             assertTrue(d.wheelX+d.wheelHitWidth/2 <= w+left)
             assertTrue(d.header+27f < d.glassTop)
-            assertTrue(d.switchX+42f <= w+left)
-            assertTrue(d.gearX+27f < d.switchX-42f)
+            assertTrue(d.switchX+27f <= w+left)
+            assertTrue(d.gearX+27f < d.switchX-27f)
+            assertEquals(d.wheelX,d.switchX,.001f)
+            assertTrue(d.header >= 27f)
         }
     }
 }

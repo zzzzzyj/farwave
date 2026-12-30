@@ -12,18 +12,18 @@ internal class Deck(
     private val h = height - top - bottom
     private val compact = (h/810f).coerceIn(.77f,1f)
     private val center = top + h/2
-    val glassWidth = if (landscape) w*.367f else 360f
+    val glassWidth = if (landscape) w*.295f else 360f
     val glassLeft = if (landscape) left+w*.041f else left+(w-glassWidth)/2
     val glassHeight = if (landscape) min(h*.64f,w*.32f) else (h*.205f).coerceIn(132f,194f)
     val header = if (landscape) center-glassHeight/2-36f else max(top+27f,height*.073f)
     val glassTop = if (landscape) center-glassHeight/2 else max(header+43f*compact,height*.139f)
-    // Keep the glass-to-grille gap and the clearance beside the wheel fixed.
-    private val grilleLeft = glassLeft + glassWidth + w*.047f
+    // The wider grille grows to the left, keeping its right edge clear of the wheel.
+    private val grilleLeft = glassLeft + glassWidth + w*.043f
     val grilleWidth = if (landscape) left+w*.845f-grilleLeft else 350f
     val grilleX = if (landscape) grilleLeft+grilleWidth/2 else left+w/2
     val grilleTop = if (landscape) glassTop else glassTop+glassHeight+31f*compact
-    val switchX = if (landscape) left+w*.914f else glassLeft+glassWidth-34f
-    val gearX = switchX-72f
+    val switchX = if (landscape) left+w*.914f else glassLeft+glassWidth-21f
+    val gearX = switchX-60f
     val wheelX = left+w*(if (landscape) .914f else .5f)
     val wheelY = if (landscape) center else height-bottom-126f*compact
     val grilleBottom = if (landscape) glassTop+glassHeight else wheelY-97f*compact

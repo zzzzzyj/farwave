@@ -17,7 +17,6 @@ import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -388,10 +387,14 @@ private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Uni
             }
             val switchInteraction = remember { MutableInteractionSource() }
             val pressed by switchInteraction.collectIsPressedAsState()
-            var drag by remember(visible,deck) { mutableStateOf<Float?>(null) }
-            val target = if (visible) 1f else 0f
-            val travel = animateFloatAsState(drag ?: target,
-                if (drag == null) tween(135) else snap(),label="switch travel")
+            // The latch holds the key below the rim, with a little travel left for release.
+            val travel = animateFloatAsState(when {
+                pressed -> 1f
+                visible -> .72f
+                else -> 0f
+            }, if (pressed) tween(65) else spring(dampingRatio=.68f,stiffness=650f),
+                label="power key travel")
+            val lamp = animateFloatAsState(if (visible) 1f else 0f,tween(140),label="power lamp")
             fun togglePower() {
                 motion.stop()
                 haptic(true)
@@ -399,23 +402,9 @@ private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Uni
                 radio.power()
                 if (wasOff != radio.poweredOff) sounds.power(wasOff)
             }
-            Canvas(area(deck.switchX-42f,deck.header-27f,84f,54f,
+            Canvas(area(deck.switchX-27f,deck.header-27f,54f,54f,
                 if (visible) "关闭电源，长按定时" else "打开电源")
                 .semantics { toggleableState = ToggleableState(visible) }
-                .pointerInput(deck,visible) {
-                    detectHorizontalDragGestures(
-                        onDragStart={ drag=target },
-                        onDragCancel={ drag=null },
-                        onDragEnd={
-                            val next = (drag ?: target) >= .5f
-                            drag=null
-                            if (next != visible) togglePower()
-                        }
-                    ) { change, delta ->
-                        change.consume()
-                        drag=((drag ?: target)+delta/(30f*px)).coerceIn(0f,1f)
-                    }
-                }
                 .combinedClickable(interactionSource=switchInteraction,indication=null,role=Role.Switch,
                     onLongClick=if (visible) ({ commit(); show(Panel.SLEEP) }) else null,
                     onClick=::togglePower).graphicsLayer()) {
@@ -423,7 +412,7 @@ private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Uni
                 c.save()
                 c.translate(size.width/2,size.height/2)
                 c.scale(px,px)
-                skin.powerSwitch(c,travel.value,pressed || drag!=null)
+                skin.powerKey(c,travel.value.coerceIn(0f,1f),lamp.value)
                 c.restore()
             }
         }

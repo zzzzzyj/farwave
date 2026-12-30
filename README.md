@@ -3,14 +3,14 @@
 远波是一款为 Android 8.0 及以上设备设计的拟物风格网络收音机。支持横竖屏，拨动金属滚轮就能切台，玻璃面板显示台名和电台所在地的时间。内置 14 个电台，也可以导入自己的直播源。电台库保存在本机，无需注册。
 
 <p>
-  <img src="design/farwave/v8/landscape-ivory.png" width="600" alt="远波横屏，象牙白">
+  <img src="design/farwave/v9/landscape-ivory.png" width="600" alt="远波横屏，象牙白">
 </p>
 
-[炭黑横屏](design/farwave/v8/landscape.png) · [炭黑竖屏](design/farwave/v8/portrait.png) · [象牙白竖屏](design/farwave/v8/portrait-ivory.png) · [收音机设置](design/farwave/v8/settings.png) · [构建与安装](#构建与安装)
+[炭黑横屏](design/farwave/v9/landscape.png) · [关机状态](design/farwave/v9/off.png) · [炭黑竖屏](design/farwave/v9/portrait.png) · [象牙白竖屏](design/farwave/v9/portrait-ivory.png) · [收音机设置](design/farwave/v9/settings.png) · [构建与安装](#构建与安装)
 
 ## 开始收听
 
-初次打开时显示屏熄灭。轻点右上角的拨动开关，或向右拨到「I」，即可点亮屏幕并收听「中国之声」。向左拨回「O」关机。关机后滚轮依然能转动，屏幕保持熄灭，再次开机时继续收听上次选中的电台。
+初次打开时显示屏熄灭。按一下右上角的圆形电源键，按键下沉，电源图标亮起，收音机开始播放「中国之声」。再按一次，按键弹起，电源图标和显示屏熄灭。关机后滚轮依然能转动，但不会换台。再次开机时继续收听上次选中的电台。
 
 默认横屏，转动手机不会切换布局。轻点右上角的齿轮进入「收音机设置」，在「屏幕方向」中选择横屏或竖屏。选择后立即生效，下次打开沿用上次的选择。
 
@@ -70,7 +70,7 @@
 
 ## 构建与安装
 
-当前版本为 **0.8.0 调试版**。仓库保留 Gradle Wrapper，APK 在本地生成。可用 Android Studio 打开项目根目录，也可以在命令行构建。
+当前版本为 **0.9.3 调试版**。仓库保留 Gradle Wrapper，APK 在本地生成。可用 Android Studio 打开项目根目录，也可以在命令行构建。
 
 1. 准备 JDK 17 或 21、Android SDK Platform 35 和 Build Tools 35.0.0。
 2. 设置环境变量 `ANDROID_HOME`，或在项目根目录的 `local.properties` 中填写 `sdk.dir`。
@@ -103,7 +103,7 @@ adb install -r "app/build/outputs/apk/debug/远波 Radio.apk"
 | 文件 | 职责 |
 | --- | --- |
 | `MainActivity.kt`、`Panels.kt`、`Settings.kt` | 窗口、手势、设置与电台管理 |
-| `Deck.kt`、`ReceiverSkin.kt` | 计算横竖屏布局与触控范围，用 Canvas 绘制机身、显示区和拨动开关 |
+| `Deck.kt`、`ReceiverSkin.kt` | 计算横竖屏布局与触控范围，用 Canvas 绘制机身、调谐指针和自锁式电源键 |
 | `Thumbwheel.kt`、`Tuning.kt` | 绘制滚轮齿纹，计算滚动惯性和刻度吸附 |
 | `RadioState.kt`、`RadioService.kt` | 选台、播放状态、后台媒体会话和定时关闭 |
 | `Station.kt` | 内置电台、分组排序、导入导出与数据迁移 |
@@ -114,4 +114,4 @@ adb install -r "app/build/outputs/apk/debug/远波 Radio.apk"
 .\gradlew.bat :app:testDebugUnitTest :app:lintDebug
 ```
 
-0.8.0 已在 Android 16 模拟器上检查两款皮肤的横竖屏布局、设置界面、前后台常亮状态和电台列表入口，并用本地静音流测试播放。截图中的电台名称和数量用于演示。各直播源的实际播放和长时间锁屏收听仍需实测。
+0.9.3 已在 Android 16 模拟器上检查两款皮肤的横竖屏布局、滚轮换台、电源键长按定时、长台名和连接失败提示，并用本地静音流测试播放。截图中的电台名称和数量用于演示。各直播源的实际播放和长时间锁屏收听仍需实测。

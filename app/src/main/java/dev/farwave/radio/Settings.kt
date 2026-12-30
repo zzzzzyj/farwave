@@ -1,11 +1,7 @@
 package dev.farwave.radio
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -31,62 +27,47 @@ internal fun Modifier.cabinetSurface(cabinet: Cabinet) = drawBehind {
 }
 
 @Composable
-private fun Lever(label: String, on: Boolean, cabinet: Cabinet, change: (Boolean)->Unit) {
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    var drag by remember(on) { mutableStateOf<Float?>(null) }
-    val target = if (on) 1f else 0f
-    val position by animateFloatAsState(drag ?: target,tween(if (drag==null) 135 else 0),label="lever")
+private fun SettingSwitch(label: String, on: Boolean, change: (Boolean)->Unit) {
+    val colors = MaterialTheme.colorScheme
+    var preview by remember(on) { mutableStateOf(on) }
     Row(Modifier.fillMaxWidth().heightIn(min=54.dp)
-        .toggleable(on,source,null,role=Role.Switch,onValueChange=change),
+        .toggleable(on,role=Role.Switch,onValueChange=change),
         verticalAlignment=Alignment.CenterVertically) {
         Text(label,Modifier.weight(1f),fontSize=15.sp)
-        Canvas(Modifier.size(62.dp,48.dp).pointerInput(on) {
+        Switch(checked=preview,onCheckedChange=null,modifier=Modifier.pointerInput(on) {
             detectHorizontalDragGestures(
-                onDragStart={ drag=target },
-                onDragCancel={ drag=null },
-                onDragEnd={
-                    val next = (drag ?: target) >= .5f
-                    drag=null
-                    if (next!=on) change(next)
-                }
-            ) { event,dx ->
+                onDragCancel={ preview=on },
+                onDragEnd={ if (preview!=on) change(preview) }
+            ) { event,_ ->
                 event.consume()
-                drag=((drag ?: target)+dx/25.dp.toPx()).coerceIn(0f,1f)
+                preview = event.position.x >= size.width/2f
             }
-        }) {
-            val c = drawContext.canvas.nativeCanvas
-            c.save()
-            c.translate(size.width/2,size.height/2)
-            c.scale(density*.84f,density*.84f)
-            cabinet.powerSwitch(c,position,pressed || drag!=null)
-            c.restore()
-        }
+        }.scale(.8f),
+            colors=SwitchDefaults.colors(
+                checkedTrackColor=colors.primary,checkedThumbColor=colors.onPrimary,
+                uncheckedTrackColor=colors.onSurface.copy(alpha=.13f),
+                uncheckedBorderColor=Color.Transparent,
+                uncheckedThumbColor=colors.onSurface.copy(alpha=.64f)))
     }
 }
 
 @Composable
-private fun Selector(label: String, labels: List<String>, index: Int, ivory: Boolean, select: (Int)->Unit) {
-    val shape = RoundedCornerShape(7.dp)
-    val dark = Color(0xff191818)
-    val face = if (ivory) listOf(Color(0xfffaf6ed),Color(0xffe4dbcc))
-        else listOf(Color(0xff4b4b4d),Color(0xff353537))
+private fun Selector(label: String, labels: List<String>, index: Int, select: (Int)->Unit) {
+    val colors = MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().heightIn(min=54.dp),verticalAlignment=Alignment.CenterVertically) {
         Text(label,Modifier.weight(1f),fontSize=15.sp)
-        Row(Modifier.widthIn(max=256.dp).fillMaxWidth(.65f).selectableGroup()
-            .clip(shape).background(if(ivory) Color(0xffb9afa2) else Color(0xff191919))
-            .padding(2.dp),horizontalArrangement=Arrangement.spacedBy(2.dp)) {
+        Row(Modifier.widthIn(max=240.dp).fillMaxWidth(.6f).selectableGroup()) {
             labels.forEachIndexed { i,name ->
                 val selected = i == index
-                Box(Modifier.weight(1f).heightIn(min=42.dp)
-                    .clip(RoundedCornerShape(5.dp))
-                    .background(if(selected) Brush.verticalGradient(listOf(Color(0xff121110),dark))
-                        else Brush.verticalGradient(face))
-                    .border(.7.dp,if(selected) Color.Black else Color.White.copy(alpha=.18f),RoundedCornerShape(5.dp))
+                Box(Modifier.weight(1f).heightIn(min=48.dp)
                     .selectable(selected,role=Role.RadioButton,onClick={ select(i) }),
                     contentAlignment=Alignment.Center) {
-                    Text(name,fontSize=14.sp,fontWeight=FontWeight.Medium,
-                        color=if(selected) Color(0xffffb567) else MaterialTheme.colorScheme.onSurface)
+                    val tint = if (selected) colors.primary.copy(alpha=.13f) else Color.Transparent
+                    Box(Modifier.fillMaxWidth().background(tint,RoundedCornerShape(9.dp))
+                        .padding(vertical=7.dp),contentAlignment=Alignment.Center) {
+                        Text(name,fontSize=14.sp,fontWeight=if (selected) FontWeight.Medium else FontWeight.Normal,
+                            color=if(selected) colors.primary else colors.onSurface.copy(alpha=.68f))
+                    }
                 }
             }
         }
@@ -94,31 +75,29 @@ private fun Selector(label: String, labels: List<String>, index: Int, ivory: Boo
 }
 
 @Composable
-internal fun Settings(radio: RadioState, prefs: Preferences, cabinet: Cabinet, show: (Panel)->Unit) {
-    val ivory = prefs.finish == Finish.IVORY
+internal fun Settings(radio: RadioState, prefs: Preferences, show: (Panel)->Unit) {
     val colors = MaterialTheme.colorScheme
+    val divider = colors.onSurface.copy(alpha=.12f)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val wide = maxWidth >= 560.dp
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
-            val glass = RoundedCornerShape(11.dp)
-            Row(Modifier.fillMaxWidth().padding(vertical=6.dp).heightIn(min=50.dp)
-                .clip(glass).background(Brush.linearGradient(listOf(Color(0xff302c27),Color(0xff141313))))
-                .border(1.dp,Color(0xff111010),glass)
-                .clickable(role=Role.Button) { show(Panel.LIST) }.padding(horizontal=16.dp),
+            Row(Modifier.fillMaxWidth().heightIn(min=52.dp)
+                .clickable(role=Role.Button) { show(Panel.LIST) },
                 verticalAlignment=Alignment.CenterVertically) {
-                Text("电台列表",Modifier.weight(1f),fontWeight=FontWeight.Medium,color=Color(0xffffb567))
-                Text("${radio.stations.size} 个电台",fontSize=13.sp,color=Color(0xffc6b9a8))
-                Text("›",Modifier.padding(start=12.dp),fontSize=22.sp,color=Color(0xffffb567))
+                Text("电台列表",Modifier.weight(1f),fontSize=15.sp)
+                Text("${radio.stations.size} 个电台",fontSize=13.sp,color=colors.onSurface.copy(alpha=.7f))
+                Text("›",Modifier.padding(start=12.dp,end=6.dp),fontSize=22.sp,color=colors.onSurface.copy(alpha=.6f))
             }
+            HorizontalDivider(color=divider)
             @Composable fun switches() {
-                Lever("屏幕常亮",prefs.awake,cabinet,prefs::stayAwake)
-                Lever("沉浸式全屏",prefs.full,cabinet,prefs::fullscreen)
+                SettingSwitch("屏幕常亮",prefs.awake,prefs::stayAwake)
+                SettingSwitch("沉浸式全屏",prefs.full,prefs::fullscreen)
             }
             @Composable fun selectors() {
-                Selector("屏幕方向",listOf("横屏","竖屏"),if(prefs.landscape) 0 else 1,ivory) {
+                Selector("屏幕方向",listOf("横屏","竖屏"),if(prefs.landscape) 0 else 1) {
                     prefs.changeOrientation(it==0)
                 }
-                Selector("外观",listOf("炭黑","象牙白"),prefs.finish.ordinal,ivory) {
+                Selector("外观",listOf("炭黑","象牙白"),prefs.finish.ordinal) {
                     prefs.changeFinish(Finish.entries[it])
                 }
             }
@@ -129,14 +108,14 @@ internal fun Settings(radio: RadioState, prefs: Preferences, cabinet: Cabinet, s
                         Column(Modifier.weight(1f)) { selectors() }
                     }
                     Box(Modifier.matchParentSize().padding(vertical=10.dp),contentAlignment=Alignment.Center) {
-                        VerticalDivider(color=colors.onSurface.copy(alpha=.14f))
+                        VerticalDivider(color=divider)
                     }
                 }
             } else {
                 switches()
                 selectors()
             }
-            HorizontalDivider(Modifier.padding(top=7.dp),color=colors.onSurface.copy(alpha=.15f))
+            HorizontalDivider(color=divider)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,
                 verticalAlignment=Alignment.CenterVertically) {
                 TextButton(enabled=!radio.poweredOff,onClick={show(Panel.SLEEP)}) { Text("定时关闭") }

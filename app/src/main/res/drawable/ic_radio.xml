@@ -1,16 +1,37 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp"
-    android:viewportWidth="108" android:viewportHeight="108">
-    <!-- Smaller centered dial -->
-    <path android:fillColor="#161514"
-        android:pathData="M34,30h40a8,8 0 0 1 8,8v32a8,8 0 0 1 -8,8h-40a8,8 0 0 1 -8,-8v-32a8,8 0 0 1 8,-8z"/>
-    <!-- Frequency ticks -->
-    <path android:fillColor="#C6B9A8"
-        android:pathData="M40,44h1.8v16h-1.8zM46,40h1.8v24h-1.8zM52,44h1.8v16h-1.8zM58,44h1.8v16h-1.8zM64,40h1.8v24h-1.8zM70,44h1.8v16h-1.8z"/>
-    <!-- Amber needle -->
-    <path android:fillColor="#FFA243"
-        android:pathData="M51.8,34h4.4a1.5,1.5 0 0 1 1.5,1.5v37a1.5,1.5 0 0 1 -1.5,1.5h-4.4a1.5,1.5 0 0 1 -1.5,-1.5v-37a1.5,1.5 0 0 1 1.5,-1.5z"/>
-    <!-- Needle highlight -->
-    <path android:fillColor="#FFD397"
-        android:pathData="M53.4,35.5h1.3v35h-1.3z"/>
+    android:viewportWidth="150" android:viewportHeight="150">
+    <!-- Center the 100-unit dial in the adaptive icon's 72dp visible area. -->
+    <group android:translateX="25" android:translateY="25">
+        <path android:strokeColor="#FFF2D9" android:strokeAlpha="0.96"
+            android:strokeWidth="3.3" android:strokeLineCap="round"
+            android:pathData="M18,43v14 M34,39v22 M66,39v22 M82,43v14"/>
+        <path android:strokeColor="#FFF2D9" android:strokeAlpha="0.66"
+            android:strokeWidth="3.3" android:strokeLineCap="round"
+            android:pathData="M26,46v8 M42,45v10 M58,45v10 M74,46v8"/>
+        <group android:translateX="50" android:translateY="50"
+            android:scaleX="14.95" android:scaleY="38.18">
+            <path android:pathData="M-1,-1H1V1H-1Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient android:type="radial" android:centerX="0" android:centerY="0"
+                        android:gradientRadius="1">
+                        <item android:offset="0" android:color="#85FF9C38"/>
+                        <item android:offset="0.48" android:color="#26FF9029"/>
+                        <item android:offset="1" android:color="#00FF9029"/>
+                    </gradient>
+                </aapt:attr>
+            </path>
+        </group>
+        <path android:pathData="M47.7,29.3a2.3,2.3 0 0,1 4.6,0v41.4a2.3,2.3 0 0,1 -4.6,0Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="47.7" android:startY="0"
+                    android:endX="52.3" android:endY="0">
+                    <item android:offset="0" android:color="#FF9739"/>
+                    <item android:offset="0.46" android:color="#FFCF83"/>
+                    <item android:offset="1" android:color="#FF962E"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
 </vector>
