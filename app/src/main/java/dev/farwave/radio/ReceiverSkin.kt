@@ -44,41 +44,58 @@ internal class ReceiverSkin(val deck: Deck, finish: Finish) : Cabinet(finish) {
     private val print = if (ivory) 0xff665c51.toInt() else 0xffb5aea4.toInt()
     private val orange = 0xffed8c49.toInt()
 
-    private val keySeat = if (ivory) vertical(-18f,18f,0xffafa596,0xfffef9f0)
-        else vertical(-18f,18f,0xff19191b,0xff535356)
-    private val cap = if (ivory) vertical(-16f,16f,0xfff8f3ea,0xffe7dfd2)
-        else vertical(-16f,16f,0xff48484b,0xff353538)
-    private val glow = RadialGradient(0f,0f,12f,0x36ff922e,0x00ff922e,Shader.TileMode.CLAMP)
+    private val keyRim = if (ivory) vertical(-18f,18f,0xffb3a999,0xfffffdf6)
+        else vertical(-18f,18f,0xff161618,0xff555559)
+    private val keyEdge = if (ivory) vertical(-17f,17f,0xfffffdf6,0xffd2c9ba)
+        else vertical(-17f,17f,0xff555559,0xff2d2d30)
+    private val keyFace = if (ivory) vertical(-16f,16f,0xfff4eee3,0xffeae3d7)
+        else vertical(-16f,16f,0xff39393c,0xff303033)
+    private val innerShade = vertical(-17f,-12f,if (ivory) 0x26160f08 else 0x54000000,0x00000000)
     private val powerMark = Path().apply {
-        addArc(-6.6f,-6.1f,6.6f,7.1f,-55f,290f)
-        moveTo(0f,-7.6f)
+        addArc(-6.1f,-5.45f,6.1f,6.75f,-53f,286f)
+        moveTo(0f,-6.9f)
         lineTo(0f,-.3f)
     }
 
-    fun powerKey(c: Canvas, depth: Float, light: Float) = with(c) {
-        // A shallow recess keeps the key close to the finish of the cabinet.
-        round(-18f,-18f,36f,36f,18f,keySeat)
-        round(-17.3f,-17.3f,34.6f,34.6f,17.3f,if (ivory) 0xffb8ad9f else 0xff202022)
+    fun powerKey(c: Canvas, lift: Float, light: Float) = with(c) {
+        // Keep the fine seam visible even when the switch is latched.
+        val raised = lift.coerceIn(0f,1f)
+        val inset = (-lift).coerceIn(0f,1f)
+        if (raised > 0f) {
+            for (i in 1..3) {
+                val spread = i*.55f
+                val shade = Color.argb(((if (ivory) 8 else 17)*raised).roundToInt(),10,8,6)
+                round(-18f-spread,-18f-spread+1.3f*raised,36f+spread*2,36f+spread*2,
+                    7.5f+spread,shade.toLong())
+            }
+        }
+        round(-18.1f,-17.95f,36.2f,36.2f,7.7f,keyRim)
+        round(-17.5f,-17.5f,35f,35f,7f,if (ivory) 0xffa79d8f else 0xff17171a)
         save()
-        translate(0f,2.2f*depth-1.1f)
-        val scale = 1f-.025f*depth
-        scale(scale,scale)
-        round(-16.4f,-16.4f,32.8f,32.8f,16.4f,cap)
-        round(-16.4f,-16.4f,32.8f,32.8f,16.4f,noise)
-        round(-16.4f,-16.4f,32.8f,32.8f,16.4f,Color.argb((24*depth).toInt(),20,14,8).toLong())
-        if (light > 0f) {
+        translate(0f,-lift)
+        if (raised > 0f) {
+            round(-16.65f,-16.65f,33.3f,33.3f+1.15f*raised,6f,if (ivory) 0xffbcb2a3 else 0xff202023)
+        }
+        round(-16.65f,-16.65f,33.3f,33.3f,6f,keyEdge)
+        round(-16.15f,-16f,32.3f,32.3f,5.6f,keyFace)
+        round(-16.15f,-16f,32.3f,32.3f,5.6f,noise)
+        if (inset > 0f) {
+            val shade = Color.argb(((if (ivory) 11 else 28)*inset).roundToInt(),15,12,8)
+            round(-16.65f,-16.65f,33.3f,33.3f,6f,shade.toLong())
             p.color = Color.WHITE
-            p.alpha = (255*light).roundToInt()
-            p.shader = glow
-            drawCircle(0f,0f,12f,p)
+            p.alpha = (255*inset).roundToInt()
+            p.shader = innerShade
+            drawRoundRect(-16.65f,-16.65f,16.65f,16.65f,6f,6f,p)
             p.shader = null
         }
         p.style = Paint.Style.STROKE
         p.strokeCap = Paint.Cap.ROUND
-        p.strokeWidth = 1.75f
-        p.color = if (ivory) 0xff958a7c.toInt() else 0xff929091.toInt()
+        p.strokeWidth = 1.65f
+        p.color = if (ivory) 0xff968d80.toInt() else 0xff777679.toInt()
         drawPath(powerMark,p)
-        p.color = Color.argb((255*light).toInt(),255,if (ivory) 132 else 181,76)
+        // Tint the etched mark only, leaving the matte cap unlit.
+        p.color = if (ivory) 0xffc57632.toInt() else 0xfff3ac63.toInt()
+        p.alpha = (184*light).roundToInt()
         drawPath(powerMark,p)
         p.style = Paint.Style.FILL
         restore()

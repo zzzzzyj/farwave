@@ -328,7 +328,7 @@ private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Uni
                         CustomAccessibilityAction("下一台"){step(1);true})
                 }
                 .pointerInput(stations,index,deck,visible) {
-                    val pitch = Tuning.pitch * px * deck.wheelScale
+                    val pitch = deck.wheelPitch * px
                     awaitEachGesture {
                         val first = awaitFirstDown()
                         // Catch a moving wheel at touch-down, before crossing the drag threshold.
@@ -387,11 +387,11 @@ private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Uni
             }
             val switchInteraction = remember { MutableInteractionSource() }
             val pressed by switchInteraction.collectIsPressedAsState()
-            // The latch holds the key below the rim, with a little travel left for release.
-            val travel = animateFloatAsState(when {
-                pressed -> 1f
-                visible -> .72f
-                else -> 0f
+            // Positive lift is above the cabinet. The latch sits just below it.
+            val keyLift = animateFloatAsState(when {
+                pressed -> -1.05f
+                visible -> -.3f
+                else -> .92f
             }, if (pressed) tween(65) else spring(dampingRatio=.68f,stiffness=650f),
                 label="power key travel")
             val lamp = animateFloatAsState(if (visible) 1f else 0f,tween(140),label="power lamp")
@@ -412,7 +412,7 @@ private fun Receiver(radio: RadioState, prefs: Preferences, show: (Panel) -> Uni
                 c.save()
                 c.translate(size.width/2,size.height/2)
                 c.scale(px,px)
-                skin.powerKey(c,travel.value.coerceIn(0f,1f),lamp.value)
+                skin.powerKey(c,keyLift.value,lamp.value)
                 c.restore()
             }
         }

@@ -27,7 +27,9 @@ internal class Deck(
     val wheelX = left+w*(if (landscape) .914f else .5f)
     val wheelY = if (landscape) center else height-bottom-126f*compact
     val grilleBottom = if (landscape) glassTop+glassHeight else wheelY-97f*compact
-    val wheelScale = if (landscape) (w*.17f/272f).coerceIn(.47f,.62f) else 1f
+    val wheelScale = if (landscape) (w*.17f/272f).coerceIn(.47f,.62f) else .8f
+    // Keep the full swipe distance and touch target for the smaller portrait wheel.
+    val wheelPitch = if (landscape) Tuning.pitch*wheelScale else Tuning.pitch
     val wheelHitWidth = if (landscape) min(84f,w*.128f) else 272f
     val wheelHitHeight = if (landscape) 272f*wheelScale+38f else 70f
 }
